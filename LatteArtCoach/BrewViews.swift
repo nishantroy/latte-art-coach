@@ -76,7 +76,7 @@ struct DrinkLogEditor: View {
               Text("The shot").font(.display(.headline))
               Text(shotLine).font(.ui(.subheadline)).foregroundStyle(Color.pewter)
             }
-            ShotKnob(dose: $pour.doseGrams, yield: $pour.yieldGrams, seconds: $pour.shotSeconds)
+            ShotFields(dose: $pour.doseGrams, yield: $pour.yieldGrams, seconds: $pour.shotSeconds)
             if let ratio {
               HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -166,6 +166,13 @@ struct DrinkLogEditor: View {
             dismiss()
           }
         }
+        // The number pad has no return key.
+        ToolbarItemGroup(placement: .keyboard) {
+          Spacer()
+          Button("Done") {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+          }
+        }
       }
       .sheet(isPresented: $addingBean) {
         NewBeanForm { bean in
@@ -184,7 +191,7 @@ struct DrinkLogEditor: View {
       v.map { "\($0.formatted(.number.precision(.fractionLength(0...1)))) \(unit)\(word)" }
     }
     let parts = [f(pour.doseGrams, "g", " in"), f(pour.yieldGrams, "g", " out"), f(pour.shotSeconds, "s", "")].compactMap { $0 }
-    return parts.isEmpty ? "Turn the knob to log dose, yield and time." : parts.joined(separator: " · ")
+    return parts.isEmpty ? "Drag a number sideways to set it, or tap to type." : parts.joined(separator: " · ")
   }
 
   /// The usual target for this roast.

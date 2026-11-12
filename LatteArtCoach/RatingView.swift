@@ -1,78 +1,84 @@
 import LatteCore
 import SwiftUI
 
-/// The 1–10 rating as a half-moon dial: drag the porcelain bead along the
-/// arc (a tick at each number) or tap a number. The arc lights in brass up to
-/// the rating; the big readout in the middle says it, with a word for it.
-/// Tapping the current rating clears it.
+/// The 1–10 rating as a straight detent slider under a big readout. Drag
+/// anywhere along the track (a tick at each number) or tap a number; the
+/// track fills in brass up to the rating. While dragging only the slider
+/// redraws, and the rating is saved when you let go. Tapping the current
+/// number clears it.
 struct RatingDial: View {
   @Binding var rating: Int?
   var showsReadout = true
-  @State private var dragging = false
+  /// The rating under the finger while dragging.
+  @State private var dragging: Int?
 
-  private static let start = 180.0, step = 20.0   // 1 at the left, 10 at the right
+  private var shown: Int? { dragging ?? rating }
 
   var body: some View {
-    GeometryReader { proxy in
-      let w = proxy.size.width
-      let r = w / 2 - 34
-      let c = CGPoint(x: w / 2, y: r + 34)
-      ZStack {
-        // The recessed track, then the brass arc lit up to the rating.
-        Arc(center: c, radius: r, from: Self.start, to: 360)
-          .stroke(Color.well, style: StrokeStyle(lineWidth: 18, lineCap: .round))
-        Arc(center: c, radius: r, from: Self.start, to: 360)
-          .stroke(Color.idle.opacity(0.5), style: StrokeStyle(lineWidth: 18, lineCap: .round))
-          .blendMode(.plusLighter).opacity(0.25)
-        if let rating {
-          Arc(center: c, radius: r, from: Self.start, to: angle(rating))
-            .stroke(Color.live, style: StrokeStyle(lineWidth: 8, lineCap: .round))
-            .shadow(color: Color.live.opacity(0.6), radius: 6)
-        }
-        ForEach(1...10, id: \.self) { n in
-          let p = point(c, r + 26, angle(n))
-          Button {
-            withAnimation(.glide) { rating = rating == n ? nil : n }
-          } label: {
-            Text("\(n)")
-              .font(.archivo(12, weight: 600, relativeTo: .caption, tabular: true))
-              .foregroundStyle(n == rating ? Color.liveText : (rating.map { n < $0 } ?? false) ? Color.pewter : Color.faint)
-              .frame(width: 34, height: 34)
-              .contentShape(.circle)
+    VStack(spacing: 18) {
+      if showsReadout { RatingReadout(rating: shown) }
+      GeometryReader { proxy in
+        let w = proxy.size.width
+        let inset: CGFloat = 17
+        let x = { (n: Int) in inset + (w - 2 * inset) * CGFloat(n - 1) / 9 }
+        ZStack(alignment: .topLeading) {
+          // The recessed track, its brass fill, a notch at each number.
+          Capsule().fill(Color.well)
+            .overlay(Capsule().strokeBorder(Color.idle.opacity(0.6)))
+            .frame(width: w, height: 12)
+            .position(x: w / 2, y: 17)
+          if let shown {
+            Capsule().fill(Color.live)
+              .frame(width: x(shown) - inset + 6, height: 4)
+              .shadow(color: Color.live.opacity(0.6), radius: 4)
+              .position(x: inset - 3 + (x(shown) - inset + 6) / 2, y: 17)
           }
-          .buttonStyle(.plain)
-          .position(p)
-          .accessibilityIdentifier("rating-\(n)")
-          .accessibilityLabel("\(n)")
-          .accessibilityAddTraits(n == rating ? .isSelected : [])
+          ForEach(1...10, id: \.self) { n in
+            Circle().fill(shown.map { n <= $0 } ?? false ? Color.live : Color.idleMajor)
+              .frame(width: 4, height: 4)
+              .position(x: x(n), y: 17)
+          }
+          if let shown {
+            Circle()
+              .fill(RadialGradient(colors: [.white, .porcelain, .porcelainEdge], center: UnitPoint(x: 0.4, y: 0.28),
+                                   startRadius: 0, endRadius: 20))
+              .frame(width: dragging == nil ? 30 : 34, height: dragging == nil ? 30 : 34)
+              .shadow(color: .black.opacity(0.5), radius: 5, y: 3)
+              .position(x: x(shown), y: 17)
+              .animation(.glide, value: shown)
+          }
+          ForEach(1...10, id: \.self) { n in
+            Button {
+              withAnimation(.glide) { rating = rating == n ? nil : n }
+            } label: {
+              Text("\(n)")
+                .font(.archivo(13, weight: 600, relativeTo: .caption, tabular: true))
+                .foregroundStyle(n == shown ? Color.liveText : Color.faint)
+                .frame(width: 32, height: 34)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .position(x: x(n), y: 52)
+            .accessibilityIdentifier("rating-\(n)")
+            .accessibilityLabel("\(n)")
+            .accessibilityAddTraits(n == rating ? .isSelected : [])
+          }
         }
-        if let rating {
-          Circle()
-            .fill(RadialGradient(colors: [.white, .porcelain, .porcelainEdge], center: UnitPoint(x: 0.4, y: 0.28),
-                                 startRadius: 0, endRadius: 20))
-            .frame(width: dragging ? 34 : 30, height: dragging ? 34 : 30)
-            .shadow(color: .black.opacity(0.5), radius: 5, y: 3)
-            .position(point(c, r, angle(rating)))
-            .allowsHitTesting(false)
-        }
-        if showsReadout {
-          RatingReadout(rating: rating)
-            .position(x: c.x, y: c.y - r * 0.38)
-            .allowsHitTesting(false)
-        }
+        .contentShape(.rect)
+        .gesture(
+          DragGesture(minimumDistance: 3)
+            .onChanged { drag in
+              let n = min(10, max(1, Int(((drag.location.x - inset) / (w - 2 * inset) * 9).rounded()) + 1))
+              if n != dragging { dragging = n }
+            }
+            .onEnded { _ in
+              if let dragging { rating = dragging }
+              dragging = nil
+            })
       }
-      .contentShape(.rect)
-      .gesture(
-        DragGesture(minimumDistance: 4)
-          .onChanged { drag in
-            dragging = true
-            let n = value(at: drag.location, center: c)
-            if n != rating { withAnimation(.glide) { rating = n } }
-          }
-          .onEnded { _ in withAnimation(.glide) { dragging = false } })
+      .frame(height: 70)
     }
-    .aspectRatio(2.0 / 1.18, contentMode: .fit)
-    .sensoryFeedback(.selection, trigger: rating)
+    .sensoryFeedback(.selection, trigger: shown)
     .accessibilityElement(children: .contain)
     .accessibilityLabel("Your rating")
     .accessibilityValue(rating.map { "\($0) out of 10" } ?? "not rated")
@@ -80,29 +86,6 @@ struct RatingDial: View {
       let now = rating ?? 5
       rating = min(10, max(1, now + (direction == .increment ? 1 : -1)))
     }
-  }
-
-  private func angle(_ n: Int) -> Double { Self.start + Double(n - 1) * Self.step }
-
-  private func point(_ c: CGPoint, _ r: CGFloat, _ degrees: Double) -> CGPoint {
-    let a = degrees * .pi / 180
-    return CGPoint(x: c.x + r * cos(a), y: c.y + r * sin(a))
-  }
-
-  /// The number nearest the finger, by its angle round the dial.
-  private func value(at p: CGPoint, center c: CGPoint) -> Int {
-    let a = atan2(p.y - c.y, p.x - c.x) * 180 / .pi   // -180…180, negative above
-    let degrees = p.y > c.y ? (p.x < c.x ? 180 : 360) : (a < 0 ? a + 360 : a)
-    return min(10, max(1, Int(((degrees - Self.start) / Self.step).rounded()) + 1))
-  }
-}
-
-private struct Arc: Shape {
-  let center: CGPoint, radius: CGFloat, from: Double, to: Double
-  func path(in rect: CGRect) -> Path {
-    var p = Path()
-    p.addArc(center: center, radius: radius, startAngle: .degrees(from), endAngle: .degrees(to), clockwise: false)
-    return p
   }
 }
 

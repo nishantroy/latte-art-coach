@@ -1,10 +1,10 @@
 import XCTest
 
-/// The tactile controls do what they show: turning the shot knob sets
+/// The tactile controls do what they show: scrubbing the dose tile sets
 /// the dose.
 @MainActor
 final class ControlsUITests: XCTestCase {
-  func testTurningTheKnobSetsTheDose() throws {
+  func testScrubbingSetsTheDose() throws {
     continueAfterFailure = false
     let app = XCUIApplication()
     app.launchArguments = ["-uitest"]
@@ -34,18 +34,18 @@ final class ControlsUITests: XCTestCase {
     XCTAssertTrue(dose.waitForExistence(timeout: 5))
     print("DOSE frame \(dose.frame) value \(String(describing: dose.value))")
     XCTAssertEqual(dose.value as? String, "not set")
-    // Turn the knob from 9 o'clock up to 12: about a sixth of the way
-    // round to half way, which sets the dose to about 19 g.
-    dose.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5))
-      .press(forDuration: 0.05, thenDragTo: dose.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+    // Scrub the dose: drag its tile 60 pt to the right, about eight
+    // 0.1 g steps up from the 18 g starting point.
+    dose.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+      .press(forDuration: 0.05, thenDragTo: dose.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).withOffset(CGVector(dx: 60, dy: 0)))
     sleep(1)
     print("DOSE after drag \(String(describing: dose.value))")
     let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     shot.lifetime = .keepAlways
     add(shot)
     let value = try XCTUnwrap(dose.value as? String)
-    XCTAssertNotEqual(value, "not set", "Turning the knob didn't set the dose")
+    XCTAssertNotEqual(value, "not set", "Scrubbing didn't set the dose")
     let grams = Double(value.split(separator: " ").first ?? "") ?? 0
-    XCTAssertGreaterThan(grams, 18, "Turning to 12 o'clock should set about 19 g; got \(value)")
+    XCTAssertGreaterThan(grams, 18, "Scrubbing right should raise the dose above 18 g; got \(value)")
   }
 }

@@ -99,7 +99,7 @@ struct StartView: View {
         .contentTransition(.opacity)
         .animation(.settle, value: pattern)
       Spacer(minLength: 8)
-      CupHero(pattern: pattern, pour: true, steam: true, scale: true)
+      CupHero(pattern: pattern, pour: true, scale: true)
         .frame(maxWidth: 310)
         .contentShape(.circle)
         .gesture(DragGesture(minimumDistance: 20).onEnded { drag in
