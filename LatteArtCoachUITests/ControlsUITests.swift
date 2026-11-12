@@ -1,10 +1,10 @@
 import XCTest
 
-/// The tactile controls do what they show: dragging a ruler dial sets
-/// its value.
+/// The tactile controls do what they show: turning the shot knob sets
+/// the dose.
 @MainActor
 final class ControlsUITests: XCTestCase {
-  func testDraggingTheDoseDialSetsTheDose() throws {
+  func testTurningTheKnobSetsTheDose() throws {
     continueAfterFailure = false
     let app = XCUIApplication()
     app.launchArguments = ["-uitest"]
@@ -34,20 +34,18 @@ final class ControlsUITests: XCTestCase {
     XCTAssertTrue(dose.waitForExistence(timeout: 5))
     print("DOSE frame \(dose.frame) value \(String(describing: dose.value))")
     XCTAssertEqual(dose.value as? String, "not set")
-    // The ruler sits under the readout (the element) and runs off
-    // screen both ways; drag across its visible middle.
-    let origin = app.coordinate(withNormalizedOffset: .zero)
-    let y = dose.frame.maxY + 28, mid = app.windows.firstMatch.frame.midX
-    origin.withOffset(CGVector(dx: mid + 60, dy: y))
-      .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: mid - 40, dy: y)))
+    // Turn the knob from 9 o'clock up to 12: about a sixth of the way
+    // round to half way, which sets the dose to about 19 g.
+    dose.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5))
+      .press(forDuration: 0.05, thenDragTo: dose.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
     sleep(1)
     print("DOSE after drag \(String(describing: dose.value))")
     let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     shot.lifetime = .keepAlways
     add(shot)
     let value = try XCTUnwrap(dose.value as? String)
-    XCTAssertNotEqual(value, "not set", "Dragging the ruler didn't set the dose")
+    XCTAssertNotEqual(value, "not set", "Turning the knob didn't set the dose")
     let grams = Double(value.split(separator: " ").first ?? "") ?? 0
-    XCTAssertGreaterThan(grams, 18, "Dragging left should raise the dose from 18 g; got \(value)")
+    XCTAssertGreaterThan(grams, 18, "Turning to 12 o'clock should set about 19 g; got \(value)")
   }
 }

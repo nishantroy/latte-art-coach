@@ -1,49 +1,55 @@
 import SwiftUI
 
-/// The score as an instrument: the app icon's open ring (gap at the bottom)
-/// with a scale of ticks round it, an amber arc that sweeps to the score
-/// and ends in a bright tip, and the number inside.
+/// The score as a cup filling: a porcelain cup on a 270° scale. When it
+/// appears, crema rises to the score while the scale's ticks light in brass
+/// as it passes them; the number sits on the crema.
 struct ScoreGauge: View {
   let score: Int
-  var lineWidth: CGFloat = 10
   @State private var fill: Double = 0
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  /// The same sweep and start as the icon: 78% of the circle, gap at lower left.
-  nonisolated static let span = 0.78
-  nonisolated static let startDegrees = 111.6
+  nonisolated static let start = 135.0, sweep = 270.0
 
   var body: some View {
     GeometryReader { proxy in
-      let size = min(proxy.size.width, proxy.size.height)
+      let side = min(proxy.size.width, proxy.size.height)
+      let cup = side * 0.80
       ZStack {
-        Ticks(lineWidth: lineWidth)
-          .stroke(Color.secondary.opacity(0.35), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
-        Group {
+        Ticks(fraction: 1).stroke(Color.idle, lineWidth: 1.1)
+        Ticks(fraction: 1, majorOnly: true).stroke(Color.idleMajor, lineWidth: 1.8)
+        Ticks(fraction: fill).stroke(Color.live.opacity(0.55), lineWidth: 1.1)
+        Ticks(fraction: fill, majorOnly: true).stroke(Color.live, lineWidth: 1.8)
+        ZStack {
           Circle()
-            .trim(from: 0, to: Self.span)
-            .stroke(Color.well, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-          Circle()
-            .trim(from: 0, to: Self.span * fill)
-            .stroke(AngularGradient(colors: [Color.measure.opacity(0.55), Color.measure], center: .center,
-                                    startAngle: .degrees(0), endAngle: .degrees(360 * Self.span)),
-                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+            .fill(RadialGradient(colors: [.white, .porcelain, .porcelainEdge], center: UnitPoint(x: 0.4, y: 0.28),
+                                 startRadius: 0, endRadius: cup * 0.62))
+            .shadow(color: .black.opacity(0.5), radius: cup * 0.08, y: cup * 0.07)
+          ZStack {
+            Color(light: 0x2A1F19, dark: 0x2A1F19)
+            if reduceMotion {
+              Crema(level: fill, phase: 0)
+            } else {
+              TimelineView(.animation(minimumInterval: 1 / 30)) { context in
+                Crema(level: fill, phase: context.date.timeIntervalSinceReferenceDate / 3.2)
+              }
+            }
+          }
+          .clipShape(.circle)
+          .overlay(Circle().strokeBorder(.black.opacity(0.3), lineWidth: 3).blur(radius: 1.5))
+          .padding(cup * 0.06)
+          VStack(spacing: 2) {
+            Text("\(score)")
+              .font(.readout(cup * 0.34))
+              .contentTransition(.numericText(value: Double(score)))
+              .accessibilityIdentifier("overall-score")
+            Text("of 100").font(.label).tracking(1.6).textCase(.uppercase).opacity(0.85)
+          }
+          .foregroundStyle(Color(light: 0xFFF8EE, dark: 0xFFF8EE))
+          .shadow(color: Color(light: 0x281206, dark: 0x281206).opacity(0.5), radius: 8, y: 2)
         }
-        .rotationEffect(.degrees(Self.startDegrees))
-        .padding(lineWidth * 1.9)
-        ArcDot(fraction: fill, lineWidth: lineWidth)
-          .fill(Color.measure)
-          .shadow(color: Color.measure.opacity(0.7), radius: lineWidth * 0.8)
-          .padding(lineWidth * 1.9)
-        VStack(spacing: 0) {
-          Text("\(score)")
-            .font(.readout(size * 0.34))
-            .contentTransition(.numericText(value: Double(score)))
-            .accessibilityIdentifier("overall-score")
-          Text("of 100").eyebrow()
-        }
+        .frame(width: cup, height: cup)
       }
-      .frame(width: size, height: size)
+      .frame(width: side, height: side)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .aspectRatio(1, contentMode: .fit)
@@ -54,45 +60,83 @@ struct ScoreGauge: View {
   }
 
   private func reveal() {
-    guard !reduceMotion else { fill = Double(score) / 100; return }
+    let target = Double(score) / 100
+    guard !reduceMotion else { fill = target; return }
     fill = 0
-    withAnimation(.spring(duration: 1.1, bounce: 0.12)) { fill = Double(score) / 100 }
+    withAnimation(.spring(duration: 1.2, bounce: 0.1)) { fill = target }
   }
 }
 
-/// The gauge's scale: a tick every 5 points, longer every 25, just outside the arc.
+/// The scale: 61 ticks over 270°, longer every tenth, drawn up to `fraction`.
 private struct Ticks: Shape {
-  let lineWidth: CGFloat
-
-  func path(in rect: CGRect) -> Path {
-    let radius = min(rect.width, rect.height) / 2
-    let center = CGPoint(x: rect.midX, y: rect.midY)
-    var path = Path()
-    for step in 0...20 {
-      let angle = (ScoreGauge.startDegrees + 360 * ScoreGauge.span * Double(step) / 20) * .pi / 180
-      let outer = radius - lineWidth * 0.2
-      let inner = outer - (step % 5 == 0 ? lineWidth * 0.9 : lineWidth * 0.5)
-      path.move(to: CGPoint(x: center.x + inner * cos(angle), y: center.y + inner * sin(angle)))
-      path.addLine(to: CGPoint(x: center.x + outer * cos(angle), y: center.y + outer * sin(angle)))
-    }
-    return path
-  }
-}
-
-/// The bright tip at the end of the filled arc; animatable so it travels with it.
-private struct ArcDot: Shape {
   var fraction: Double
-  let lineWidth: CGFloat
+  var majorOnly = false
   var animatableData: Double {
     get { fraction }
     set { fraction = newValue }
   }
 
   func path(in rect: CGRect) -> Path {
-    let radius = min(rect.width, rect.height) / 2
-    let angle = (ScoreGauge.startDegrees + 360 * ScoreGauge.span * fraction) * .pi / 180
-    let center = CGPoint(x: rect.midX + radius * cos(angle), y: rect.midY + radius * sin(angle))
-    let size = lineWidth * 0.55
-    return Path(ellipseIn: CGRect(x: center.x - size / 2, y: center.y - size / 2, width: size, height: size))
+    let r = min(rect.width, rect.height) / 2, c = CGPoint(x: rect.midX, y: rect.midY)
+    var p = Path()
+    for i in 0...60 where Double(i) / 60 <= fraction + 1e-6 {
+      let major = i % 6 == 0
+      guard major == majorOnly else { continue }
+      let a = (ScoreGauge.start + ScoreGauge.sweep * Double(i) / 60) * .pi / 180
+      let inner = r - (major ? r * 0.075 : r * 0.045)
+      p.move(to: CGPoint(x: c.x + inner * cos(a), y: c.y + inner * sin(a)))
+      p.addLine(to: CGPoint(x: c.x + r * cos(a), y: c.y + r * sin(a)))
+    }
+    return p
+  }
+}
+
+/// Crema filling a cup to `level` (0–1 of its height), its surface a slow
+/// wave drifting with `phase`, lighter at the top like real crema.
+private struct Crema: View {
+  var level: Double
+  var phase: Double
+
+  var body: some View {
+    GeometryReader { proxy in
+      let size = proxy.size
+      let surface = size.height * (1 - level)
+      ZStack {
+        WaveFill(surface: surface, amplitude: size.height * 0.022, phase: phase)
+          .fill(LinearGradient(colors: [Color(light: 0xF0B074, dark: 0xF0B074), Color(light: 0xC9783C, dark: 0xC9783C),
+                                        Color(light: 0x5A2E14, dark: 0x5A2E14)],
+                               startPoint: UnitPoint(x: 0.5, y: max(0, 1 - level)), endPoint: .bottom))
+        WaveFill(surface: surface, amplitude: size.height * 0.022, phase: phase, edgeOnly: true)
+          .stroke(Color(light: 0xFFE3C4, dark: 0xFFE3C4).opacity(0.55), lineWidth: 1.5)
+      }
+    }
+  }
+}
+
+private struct WaveFill: Shape {
+  var surface: CGFloat
+  var amplitude: CGFloat
+  var phase: Double
+  var edgeOnly = false
+  /// The surface rises with the score's animation; the drift follows time.
+  var animatableData: CGFloat {
+    get { surface }
+    set { surface = newValue }
+  }
+
+  func path(in rect: CGRect) -> Path {
+    var p = Path()
+    let steps = 48
+    for i in 0...steps {
+      let x = rect.width * CGFloat(i) / CGFloat(steps)
+      let y = surface + amplitude * sin(Double(i) / Double(steps) * 2 * .pi * 1.5 + phase * 2 * .pi)
+      i == 0 ? p.move(to: CGPoint(x: x, y: y)) : p.addLine(to: CGPoint(x: x, y: y))
+    }
+    if !edgeOnly {
+      p.addLine(to: CGPoint(x: rect.width, y: rect.height))
+      p.addLine(to: CGPoint(x: 0, y: rect.height))
+      p.closeSubpath()
+    }
+    return p
   }
 }

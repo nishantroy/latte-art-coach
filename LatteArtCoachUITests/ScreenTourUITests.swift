@@ -47,12 +47,10 @@ final class ScreenTourUITests: XCTestCase {
       // Turn the dose dial: drag its ruler left, which raises the dose.
       let dose = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Dose'")).firstMatch
       if dose.waitForExistence(timeout: 3) {
-        // The ruler sits under the readout (the element) and runs off
-        // screen both ways; drag across its visible middle.
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        let y = dose.frame.maxY + 28, mid = app.windows.firstMatch.frame.midX
-        origin.withOffset(CGVector(dx: mid + 60, dy: y))
-          .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: mid - 40, dy: y)))
+        // Turn the knob from 9 o'clock up to 12: about a sixth of the way
+        // round to half way, which sets the dose to about 19 g.
+        dose.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5))
+          .press(forDuration: 0.05, thenDragTo: dose.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
         sleep(1)
         capture("04b-dose-dialed")
       }

@@ -1,115 +1,208 @@
 import SwiftUI
 
-/// A number set by sliding a ruler under a fixed needle, like a scale's
-/// dial: a tick (and a haptic tick) per step, whole units longer, and a
-/// label about every 100 points. Empty until the user moves it.
-struct RulerDial: View {
-  let title: String
-  let unit: String
-  @Binding var value: Double?
-  let range: ClosedRange<Double>
-  let step: Double
-  /// Where the ruler rests while the value is empty.
-  let typical: Double
+/// Dose, yield and shot time on one porcelain knob. Pick which with the
+/// chips below it; turn the knob (drag round it) to set the value, with a
+/// tick at every step on a brass-lit scale. While turning, only the knob
+/// redraws; the value is saved once, when you let go.
+struct ShotKnob: View {
+  @Binding var dose: Double?
+  @Binding var yield: Double?
+  @Binding var seconds: Double?
 
-  @State private var position: Int?
-  @State private var phase: ScrollPhase = .idle
+  enum Field: String, CaseIterable, Identifiable {
+    case dose = "Dose", yield = "Yield", time = "Time"
+    var id: String { rawValue }
+    var unit: String { self == .time ? "s" : "g" }
+    var word: String { self == .time ? "seconds" : "grams" }
+    var range: ClosedRange<Double> {
+      switch self {
+      case .dose: 14...24
+      case .yield: 20...60
+      case .time: 15...45
+      }
+    }
+    var step: Double {
+      switch self {
+      case .dose: 0.1
+      case .yield: 0.5
+      case .time: 1
+      }
+    }
+    var typical: Double {
+      switch self {
+      case .dose: 18
+      case .yield: 36
+      case .time: 28
+      }
+    }
+    /// A labelled tick every this many units.
+    var labelEvery: Double {
+      switch self {
+      case .dose: 2
+      case .yield: 10
+      case .time: 5
+      }
+    }
+  }
 
-  private var count: Int { Int(((range.upperBound - range.lowerBound) / step).rounded()) + 1 }
-  private func index(of v: Double) -> Int { min(max(Int(((v - range.lowerBound) / step).rounded()), 0), count - 1) }
-  private func value(at i: Int) -> Double { range.lowerBound + Double(i) * step }
-  private var perUnit: Int { max(1, Int((1 / step).rounded())) }
-  /// Ticks between labels: every unit when steps are fine (grams to 0.1),
-  /// every five units otherwise.
-  private var perLabel: Int { step < 0.5 ? perUnit : perUnit * 5 }
+  @State private var field: Field = .dose
+  /// The value under the finger while turning; nil when not turning.
+  @State private var turning: Double?
+
+  private static let start = 135.0, sweep = 270.0
 
   var body: some View {
-    VStack(spacing: 6) {
-      readout
-      // VoiceOver adjusts the readout instead (swipe up or down).
-      ruler.accessibilityHidden(true)
+    VStack(spacing: 18) {
+      knob.frame(width: 264, height: 264)
+      HStack(spacing: 8) {
+        ForEach(Field.allCases) { f in chip(f) }
+      }
     }
-    .onAppear { position = index(of: value ?? typical) }
-    .onChange(of: value) { _, new in
-      // Cleared or set elsewhere: move the ruler without counting it as a turn.
-      if phase == .idle, let new { position = index(of: new) }
+    .frame(maxWidth: .infinity)
+  }
+
+  private func binding(_ f: Field) -> Binding<Double?> {
+    switch f {
+    case .dose: $dose
+    case .yield: $yield
+    case .time: $seconds
     }
   }
 
-  private var readout: some View {
-    VStack(spacing: 6) {
-      HStack {
-        Text(title).eyebrow()
-        Spacer()
-        if value != nil {
-          Button("Clear") { withAnimation(.settle) { value = nil } }
-            .font(.ui(.caption, .semibold))
-            .foregroundStyle(Color.pewter)
+  private func text(_ v: Double?, _ f: Field) -> String {
+    guard let v else { return "–" }
+    return v.formatted(.number.precision(.fractionLength(f.step < 1 ? 1 : 0)))
+  }
+
+  private var knob: some View {
+    let f = field
+    let saved = binding(f).wrappedValue
+    let shown = turning ?? saved
+    let frac = ((shown ?? f.typical) - f.range.lowerBound) / (f.range.upperBound - f.range.lowerBound)
+    return GeometryReader { proxy in
+      let side = min(proxy.size.width, proxy.size.height)
+      let c = CGPoint(x: side / 2, y: side / 2)
+      ZStack {
+        KnobTicks(fraction: 1).stroke(Color.idle, lineWidth: 1.1)
+        KnobTicks(fraction: 1, majorOnly: true).stroke(Color.idleMajor, lineWidth: 1.8)
+        if shown != nil {
+          KnobTicks(fraction: frac).stroke(Color.live.opacity(0.55), lineWidth: 1.1)
+          KnobTicks(fraction: frac, majorOnly: true).stroke(Color.live, lineWidth: 1.8)
         }
-      }
-      HStack(alignment: .firstTextBaseline, spacing: 3) {
-        Text(value.map { $0.formatted(.number.precision(.fractionLength(step < 1 ? 1 : 0))) } ?? "–")
-          .font(.readout(40))
-          .contentTransition(.numericText(value: value ?? 0))
-          .foregroundStyle(value == nil ? Color.secondary : Color.espresso)
-        Text(unit).font(.ui(.title3, .medium)).foregroundStyle(Color.pewter)
-      }
-      .frame(maxWidth: .infinity)
-      .animation(.snappy(duration: 0.15), value: value)
-    }
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(title)
-    .accessibilityValue(value.map { "\($0.formatted()) \(unit)" } ?? "not set")
-    .accessibilityAdjustableAction { direction in
-      let current = value ?? typical
-      value = min(max(current + (direction == .increment ? step : -step), range.lowerBound), range.upperBound)
-      position = index(of: value!)
-    }
-  }
-
-  private var ruler: some View {
-    GeometryReader { proxy in
-      ScrollView(.horizontal) {
-        LazyHStack(spacing: 0) {
-          ForEach(0..<count, id: \.self) { i in
-            let major = i % perUnit == 0, label = i % perLabel == 0
-            let half = perUnit >= 10 && i % (perUnit / 2) == 0
-            VStack(spacing: 4) {
-              Capsule()
-                .fill(Color.espresso.opacity(major ? 0.45 : 0.2))
-                .frame(width: major ? 1.5 : 1, height: label ? 22 : major ? 14 : half ? 11 : 7)
-                .frame(height: 22, alignment: .bottom)
-              Text(label ? value(at: i).formatted(.number.precision(.fractionLength(0))) : " ")
-                .font(.ui(.caption2, tabular: true))
-                .foregroundStyle(Color.pewter)
-                .fixedSize()
-                .frame(width: 10)
-            }
-            .frame(width: 10)
+        ForEach(labels(f), id: \.self) { v in
+          let a = (Self.start + Self.sweep * (v - f.range.lowerBound) / (f.range.upperBound - f.range.lowerBound)) * .pi / 180
+          let r = side / 2 - 22
+          Text(v.formatted(.number.precision(.fractionLength(0))))
+            .font(.archivo(10, weight: 600, relativeTo: .caption2, tabular: true))
+            .foregroundStyle(shown.map { v <= $0 } ?? false ? Color.pewter : Color.faint)
+            .position(x: c.x + r * cos(a), y: c.y + r * sin(a))
+        }
+        // The porcelain knob, with its brass mark pointing at the value.
+        ZStack {
+          Circle()
+            .fill(RadialGradient(colors: [.white, .porcelain, .porcelainEdge], center: UnitPoint(x: 0.38, y: 0.26),
+                                 startRadius: 0, endRadius: side * 0.36))
+            .shadow(color: .black.opacity(0.55), radius: 14, y: 12)
+          let ma = (Self.start + Self.sweep * frac) * .pi / 180
+          Circle().fill(Color.live).frame(width: 9, height: 9)
+            .shadow(color: Color.live, radius: shown == nil ? 0 : 4)
+            .opacity(shown == nil ? 0.4 : 1)
+            .offset(x: side * 0.25 * cos(ma), y: side * 0.25 * sin(ma))
+          VStack(spacing: 0) {
+            Text(f.rawValue).font(.label).tracking(1.6).textCase(.uppercase).foregroundStyle(Color(light: 0x6A6E7A, dark: 0x6A6E7A))
+            Text(text(shown, f))
+              .font(.readout(44))
+              .foregroundStyle(Color(light: 0x111A2E, dark: 0x111A2E))
+              .contentTransition(.numericText(value: shown ?? 0))
+            Text(f.word).font(.ui(.footnote)).foregroundStyle(Color(light: 0x6A6E7A, dark: 0x6A6E7A))
           }
         }
-        .scrollTargetLayout()
+        .frame(width: side * 0.64, height: side * 0.64)
+        .position(c)
       }
-      .scrollIndicators(.hidden)
-      .scrollTargetBehavior(.viewAligned)
-      .scrollPosition(id: $position, anchor: .center)
-      .contentMargins(.horizontal, proxy.size.width / 2 - 5, for: .scrollContent)
-      .onScrollPhaseChange { _, new in phase = new }
-      .onChange(of: position) { _, i in
-        guard let i, phase != .idle else { return }
-        value = value(at: i)
+      .contentShape(.circle)
+      .gesture(
+        DragGesture(minimumDistance: 2)
+          .onChanged { drag in
+            let a = atan2(drag.location.y - c.y, drag.location.x - c.x) * 180 / .pi
+            var deg = a < 0 ? a + 360 : a                       // 0…360, clockwise from east
+            if deg < Self.start - 45 / 2 { deg += 360 }            // the gap at the bottom splits evenly
+            let t = min(max((deg - Self.start) / Self.sweep, 0), 1)
+            let raw = f.range.lowerBound + t * (f.range.upperBound - f.range.lowerBound)
+            let v = (raw / f.step).rounded() * f.step
+            if v != turning { turning = v }
+          }
+          .onEnded { _ in
+            if let turning { binding(f).wrappedValue = turning }
+            turning = nil
+          })
+    }
+    .sensoryFeedback(.selection, trigger: turning)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(f.rawValue)
+    .accessibilityValue(saved.map { "\(text($0, f)) \(f.unit)" } ?? "not set")
+    .accessibilityAdjustableAction { direction in
+      let now = saved ?? f.typical
+      let next = min(max(now + (direction == .increment ? f.step : -f.step), f.range.lowerBound), f.range.upperBound)
+      binding(f).wrappedValue = (next / f.step).rounded() * f.step
+    }
+  }
+
+  private func labels(_ f: Field) -> [Double] {
+    stride(from: f.range.lowerBound, through: f.range.upperBound, by: f.labelEvery).map { $0 }
+  }
+
+  private func chip(_ f: Field) -> some View {
+    let on = f == field
+    let v = binding(f).wrappedValue
+    return Button {
+      withAnimation(.glide) { field = f }
+    } label: {
+      VStack(spacing: 3) {
+        Text(f.rawValue).font(.label).tracking(1.4).textCase(.uppercase)
+          .foregroundStyle(on ? Color(light: 0x5F677A, dark: 0x5F677A) : Color.pewter)
+        Text(v.map { "\(text($0, f)) \(f.unit)" } ?? "–")
+          .font(.archivo(17, weight: 500, relativeTo: .body, tabular: true))
+          .foregroundStyle(on ? Color(light: 0x111A2E, dark: 0x111A2E) : Color.ink)
       }
-      // Fade the ends, so the scale reads as a dial turning under the needle.
-      .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.25),
-                                   .init(color: .black, location: 0.75), .init(color: .clear, location: 1)],
-                           startPoint: .leading, endPoint: .trailing))
-      .overlay(alignment: .top) {
-        Capsule().fill(Color.crema).frame(width: 3, height: 30).offset(y: -4)
+      .frame(maxWidth: .infinity, minHeight: 58)
+      .background {
+        if on {
+          RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .fill(LinearGradient(colors: [.white, .porcelain], startPoint: .top, endPoint: .bottom))
+            .shadow(color: .black.opacity(0.35), radius: 7, y: 4)
+        } else {
+          RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.well)
+        }
       }
     }
-    .frame(height: 44)
-    .sensoryFeedback(.selection, trigger: position)
-    .opacity(value == nil ? 0.6 : 1)
+    .buttonStyle(.press)
+    .accessibilityLabel("\(f.rawValue), \(v.map { "\(text($0, f)) \(f.unit)" } ?? "not set")")
+    .accessibilityAddTraits(on ? .isSelected : [])
+  }
+}
+
+/// The knob's scale: 51 ticks over 270°, longer every fifth, up to `fraction`.
+private struct KnobTicks: Shape {
+  var fraction: Double
+  var majorOnly = false
+  var animatableData: Double {
+    get { fraction }
+    set { fraction = newValue }
+  }
+
+  func path(in rect: CGRect) -> Path {
+    let r = min(rect.width, rect.height) / 2 - 34, c = CGPoint(x: rect.midX, y: rect.midY)
+    var p = Path()
+    for i in 0...50 where Double(i) / 50 <= fraction + 1e-6 {
+      let major = i % 5 == 0
+      guard major == majorOnly else { continue }
+      let a = (135 + 270 * Double(i) / 50) * .pi / 180
+      let inner = r - (major ? 12 : 7)
+      p.move(to: CGPoint(x: c.x + inner * cos(a), y: c.y + inner * sin(a)))
+      p.addLine(to: CGPoint(x: c.x + r * cos(a), y: c.y + r * sin(a)))
+    }
+    return p
   }
 }
 

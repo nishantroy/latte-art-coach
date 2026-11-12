@@ -18,22 +18,9 @@ struct ResultView: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 16) {
-        PourPhotoView(photo: photo, analysis: analysis, showOverlay: showOverlay)
-          .onTapGesture { withAnimation(.settle) { showOverlay.toggle() } }
-          .overlay(alignment: .bottomTrailing) {
-            Image(systemName: showOverlay ? "eye.fill" : "eye.slash.fill")
-              .font(.ui(.footnote, .semibold))
-              .foregroundStyle(.white)
-              .frame(width: 34, height: 34)
-              .glassEffect(.regular.tint(.black.opacity(0.35)), in: .circle)
-              .padding(12)
-              .allowsHitTesting(false)
-          }
-          .sensoryFeedback(.selection, trigger: showOverlay)
-          .accessibilityLabel("Photo of your pour, tap to toggle the overlay")
+      VStack(alignment: .leading, spacing: 14) {
         scoreHeader
-          .padding(.vertical, 8)
+        tiles
         if let looks = resemblance {
           Button { onRescore(looks) } label: {
             Label("This reads more like a \(looks.noun). Score it as one", systemImage: "arrow.triangle.2.circlepath")
@@ -41,11 +28,12 @@ struct ResultView: View {
               .frame(maxWidth: .infinity, alignment: .leading)
           }
           .buttonStyle(.pressCard)
-          .foregroundStyle(Color.crema)
+          .foregroundStyle(Color.liveText)
           .card()
           .accessibilityIdentifier("resemblance-note")
         }
         CoachingSection(analysis: analysis, pour: pour).card()
+        measured.card()
         if let pour {
           DrinkLogCard(pour: pour).card()
           DialInCard(pour: pour, contrast: analysis.score.components[.contrast] ?? 1)
@@ -60,42 +48,89 @@ struct ResultView: View {
           .accessibilityIdentifier("pour-another")
         }
       }
-      .padding()
+      .padding(.horizontal, 18)
+      .padding(.bottom, 18)
     }
-    .background(Color.milk)
+    .background(Color.ground)
     .sheet(isPresented: $adjustingCup) {
       CupAdjustView(photo: photo, analysis: analysis, isManual: pour?.manualCup != nil) { cup in onAdjustCup(cup) }
     }
     .sheet(isPresented: $editingRating) {
       if let pour {
-        VStack(spacing: 16) {
-          RatingReadout(rating: pour.rating)
-          RatingRow(rating: Binding(get: { pour.rating }, set: { pour.rating = $0; try? pour.modelContext?.save() }))
-        }
-        .padding(20)
-        .presentationDetents([.height(250)])
+        RatingDial(rating: Binding(get: { pour.rating }, set: { pour.rating = $0; try? pour.modelContext?.save() }))
+          .padding(.horizontal, 24)
+          .padding(.top, 28)
+          .presentationDetents([.height(300)])
+          .presentationBackground(Color.ground)
       }
     }
   }
 
+  /// The cup filling to the score, the verdict, and your rating as a chip.
   private var scoreHeader: some View {
-    VStack(spacing: 10) {
-      ScoreGauge(score: analysis.score.overall).frame(width: 200, height: 200)
-      Text(verdict).font(.display(.title2))
+    VStack(spacing: 8) {
+      ScoreGauge(score: analysis.score.overall).frame(width: 250, height: 250)
+      Text(verdict).font(.display(.title3))
       if let pour {
         Button { editingRating = true } label: {
-          Label(pour.rating.map { "You rated it \($0)/10" } ?? "Add your rating", systemImage: "pencil")
-            .font(.ui(.subheadline, .medium))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
+          let words = pour.rating.map { "You rated it \($0)/10" } ?? "Add your rating"
+          Text(words)
+            .font(.label).tracking(1.4).textCase(.uppercase)
+            .accessibilityLabel(words)
+            .foregroundStyle(Color.pewter)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(Color.surface, in: .capsule)
         }
         .buttonStyle(.press)
-        .foregroundStyle(Color.crema)
-        .glassEffect(.regular.interactive(), in: .capsule)
         .accessibilityIdentifier("your-rating")
       }
     }
     .frame(maxWidth: .infinity)
+  }
+
+  /// One tile per part of the score: a big light number, its name, a thin
+  /// brass bar; ember and a ▼ when it's weak.
+  private var tiles: some View {
+    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+      ForEach(PourScore.Component.allCases, id: \.self) { component in
+        let value = analysis.score.components[component] ?? 0
+        let weak = value < 0.5
+        VStack(alignment: .leading, spacing: 5) {
+          HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text("\(Int((value * 100).rounded()))").font(.readout(30))
+            if weak { Text("▼").font(.ui(.caption2)) }
+          }
+          .foregroundStyle(weak ? Color.weak : Color.ink)
+          Text(component.shortLabel(for: analysis.pattern)).font(.ui(.caption)).foregroundStyle(Color.pewter)
+            .lineLimit(1).minimumScaleFactor(0.8)
+          Meter(value: value).padding(.top, 3)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.surface, in: .rect(cornerRadius: 20, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(component.label(for: analysis.pattern)) \(Int((value * 100).rounded()))\(weak ? ", weak" : "")")
+      }
+    }
+  }
+
+  /// The photo with what was measured drawn over it; tap to toggle.
+  private var measured: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Text("What was measured").eyebrow()
+        Spacer()
+        Image(systemName: showOverlay ? "eye.fill" : "eye.slash.fill")
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(Color.pewter)
+      }
+      PourPhotoView(photo: photo, analysis: analysis, showOverlay: showOverlay)
+        .clipShape(.rect(cornerRadius: 18, style: .continuous))
+        .onTapGesture { withAnimation(.settle) { showOverlay.toggle() } }
+        .sensoryFeedback(.selection, trigger: showOverlay)
+        .accessibilityLabel("Photo of your pour, tap to toggle the overlay")
+    }
   }
 
   private var verdict: String {
@@ -119,17 +154,6 @@ struct ResultView: View {
     DisclosureGroup(isExpanded: $showingDetails.animation(.settle)) {
       VStack(alignment: .leading, spacing: 14) {
         VStack(alignment: .leading, spacing: 8) {
-          ForEach(PourScore.Component.allCases, id: \.self) { component in
-            let value = analysis.score.components[component] ?? 0
-            HStack {
-              Text(component.label(for: analysis.pattern)).font(.ui(.subheadline)).frame(width: 116, alignment: .leading)
-              Meter(value: value)
-              Text("\(Int((value * 100).rounded()))").font(.ui(.subheadline, tabular: true)).frame(width: 32, alignment: .trailing)
-            }
-          }
-        }
-        Divider()
-        VStack(alignment: .leading, spacing: 8) {
           Text("Scored as").eyebrow()
           SlidingPicker(options: Pattern.allCases,
                         selection: Binding(get: { analysis.pattern }, set: { if $0 != analysis.pattern { onRescore($0) } })) { option, _ in
@@ -149,7 +173,7 @@ struct ResultView: View {
       }
       .padding(.top, 10)
     } label: {
-      Text("Score details").font(.display(.headline)).foregroundStyle(Color.espresso)
+      Text("Scoring").font(.display(.headline)).foregroundStyle(Color.ink)
     }
     .tint(.crema)
     .accessibilityIdentifier("score-details")
@@ -157,6 +181,20 @@ struct ResultView: View {
 }
 
 extension PourScore.Component {
+  /// Short enough for a tile.
+  func shortLabel(for pattern: Pattern) -> String {
+    switch self {
+    case .texture: "Texture"
+    case .definition:
+      switch pattern {
+      case .heart: "Shape"
+      case .tulip: "Stacks"
+      case .rosetta: "Leaves"
+      }
+    default: label(for: pattern)
+    }
+  }
+
   func label(for pattern: Pattern) -> String {
     switch self {
     case .centering: "Centering"

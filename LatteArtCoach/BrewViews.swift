@@ -71,18 +71,24 @@ struct DrinkLogEditor: View {
           }
           .card()
 
-          VStack(alignment: .leading, spacing: 22) {
-            HStack(alignment: .firstTextBaseline) {
-              Text("Espresso").font(.display(.headline))
-              Spacer()
-              if let ratio {
-                Text("Ratio 1:\(ratio)").font(.number(15)).foregroundStyle(Color.crema)
-                  .contentTransition(.numericText())
-              }
+          VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 4) {
+              Text("The shot").font(.display(.headline))
+              Text(shotLine).font(.ui(.subheadline)).foregroundStyle(Color.pewter)
             }
-            RulerDial(title: "Dose", unit: "g", value: $pour.doseGrams, range: 5...30, step: 0.1, typical: 18)
-            RulerDial(title: "Yield", unit: "g", value: $pour.yieldGrams, range: 10...80, step: 0.5, typical: 36)
-            RulerDial(title: "Shot time", unit: "s", value: $pour.shotSeconds, range: 10...60, step: 1, typical: 28)
+            ShotKnob(dose: $pour.doseGrams, yield: $pour.yieldGrams, seconds: $pour.shotSeconds)
+            if let ratio {
+              HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 3) {
+                  Text("Ratio").eyebrow()
+                  Text("1 : \(ratio)").font(.readout(30)).contentTransition(.numericText())
+                }
+                Spacer()
+                Text(targetLine).font(.ui(.footnote)).foregroundStyle(Color.pewter).multilineTextAlignment(.trailing)
+              }
+              .padding(16)
+              .background(Color.well.opacity(0.7), in: .rect(cornerRadius: 18, style: .continuous))
+            }
             HStack {
               Text("Grind setting").eyebrow()
               Spacer()
@@ -170,6 +176,22 @@ struct DrinkLogEditor: View {
       }
     }
     .tint(.crema)
+  }
+
+  /// "18.5 g in · 37 g out · 28 s"
+  private var shotLine: String {
+    func f(_ v: Double?, _ unit: String, _ word: String) -> String? {
+      v.map { "\($0.formatted(.number.precision(.fractionLength(0...1)))) \(unit)\(word)" }
+    }
+    let parts = [f(pour.doseGrams, "g", " in"), f(pour.yieldGrams, "g", " out"), f(pour.shotSeconds, "s", "")].compactMap { $0 }
+    return parts.isEmpty ? "Turn the knob to log dose, yield and time." : parts.joined(separator: " · ")
+  }
+
+  /// The usual target for this roast.
+  private var targetLine: String {
+    let t = DialIn.target(for: pour.bean?.roastLevel)
+    let roast = pour.bean?.roastLevel.map { "\($0.displayName) roast" } ?? "Espresso"
+    return "\(roast)\n1:\(String(format: "%.1f", t.ratio.lowerBound))–\(String(format: "%.1f", t.ratio.upperBound)) in \(Int(t.seconds.lowerBound))–\(Int(t.seconds.upperBound)) s"
   }
 
   /// Yield over dose, as baristas say it: "1:2.0".
