@@ -1,10 +1,10 @@
 import XCTest
 
-/// The tactile controls do what they show: scrubbing the dose tile sets
+/// The tactile controls do what they show: spinning the shot wheel sets
 /// the dose.
 @MainActor
 final class ControlsUITests: XCTestCase {
-  func testScrubbingSetsTheDose() throws {
+  func testSpinningTheWheelSetsTheDose() throws {
     continueAfterFailure = false
     let app = XCUIApplication()
     app.launchArguments = ["-uitest"]
@@ -34,18 +34,20 @@ final class ControlsUITests: XCTestCase {
     XCTAssertTrue(dose.waitForExistence(timeout: 5))
     print("DOSE frame \(dose.frame) value \(String(describing: dose.value))")
     XCTAssertEqual(dose.value as? String, "not set")
-    // Scrub the dose: drag its tile 60 pt to the right, about eight
-    // 0.1 g steps up from the 18 g starting point.
-    dose.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
-      .press(forDuration: 0.05, thenDragTo: dose.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).withOffset(CGVector(dx: 60, dy: 0)))
-    sleep(1)
+    // Spin the wheel (driving the dose, the first readout): dragging it
+    // left brings higher numbers under the needle.
+    let wheel = app.descendants(matching: .any)["shot-wheel"]
+    XCTAssertTrue(wheel.exists)
+    let grip = wheel.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
+    grip.press(forDuration: 0.05, thenDragTo: grip.withOffset(CGVector(dx: -80, dy: 0)))
+    sleep(2)
     print("DOSE after drag \(String(describing: dose.value))")
     let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     shot.lifetime = .keepAlways
     add(shot)
     let value = try XCTUnwrap(dose.value as? String)
-    XCTAssertNotEqual(value, "not set", "Scrubbing didn't set the dose")
+    XCTAssertNotEqual(value, "not set", "Spinning didn't set the dose")
     let grams = Double(value.split(separator: " ").first ?? "") ?? 0
-    XCTAssertGreaterThan(grams, 18, "Scrubbing right should raise the dose above 18 g; got \(value)")
+    XCTAssertGreaterThan(grams, 18, "Spinning left should raise the dose above 18 g; got \(value)")
   }
 }

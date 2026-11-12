@@ -191,7 +191,7 @@ struct DrinkLogEditor: View {
       v.map { "\($0.formatted(.number.precision(.fractionLength(0...1)))) \(unit)\(word)" }
     }
     let parts = [f(pour.doseGrams, "g", " in"), f(pour.yieldGrams, "g", " out"), f(pour.shotSeconds, "s", "")].compactMap { $0 }
-    return parts.isEmpty ? "Drag a number sideways to set it, or tap to type." : parts.joined(separator: " · ")
+    return parts.isEmpty ? "Pick one, then spin the wheel, or tap the keyboard to type." : parts.joined(separator: " · ")
   }
 
   /// The usual target for this roast.
