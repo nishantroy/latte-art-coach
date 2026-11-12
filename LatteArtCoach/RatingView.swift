@@ -78,7 +78,10 @@ struct RatingDial: View {
       }
       .frame(height: 70)
     }
-    .sensoryFeedback(.selection, trigger: shown)
+    .onChange(of: shown) { _, now in
+      guard now != nil else { return }
+      Clicker.shared.play(intensity: now == 10 || now == 1 ? 0.9 : 0.55, sharpness: 0.8)
+    }
     .accessibilityElement(children: .contain)
     .accessibilityLabel("Your rating")
     .accessibilityValue(rating.map { "\($0) out of 10" } ?? "not rated")

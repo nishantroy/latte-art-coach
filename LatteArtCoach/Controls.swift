@@ -1,5 +1,7 @@
 import SwiftUI
+import CoreHaptics
 import UIKit
+import os
 
 /// Dose, yield and shot time as three readouts over one thumbwheel. Pick a
 /// readout, then spin the wheel: it follows your thumb, coasts when flicked
@@ -218,6 +220,7 @@ private struct Thumbwheel: View {
               grabbed = pos
               lastIndex = clamped(pos.rounded())
               pending = true
+              Clicker.shared.wake()
             }
             move(to: rubberBand(grabbed! - drag.translation.width / spec.pointsPerStep))
           }
@@ -225,9 +228,6 @@ private struct Thumbwheel: View {
             grabbed = nil
             release(velocity: -drag.velocity.width / spec.pointsPerStep)
           })
-      .sensoryFeedback(.selection, trigger: detents.ticks)
-      .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.8), trigger: detents.notches)
-      .sensoryFeedback(.impact(weight: .heavy, intensity: 1), trigger: detents.stops)
       .onAppear(perform: nudge)
       .onDisappear {
         motion.stop()
@@ -358,23 +358,63 @@ private struct Thumbwheel: View {
 
 /// The wheel's clicks: a light tick per step (thinned out when it's
 /// spinning fast), a firm notch on labelled marks, a thud at the ends.
-/// Each kind is a counter that a `sensoryFeedback` plays on change.
-private struct Detents: Equatable {
-  var ticks = 0, notches = 0, stops = 0
+private struct Detents {
   var last: CFTimeInterval = 0
 
-  mutating func click(major: Bool, end: Bool) {
+  @MainActor mutating func click(major: Bool, end: Bool) {
     let now = CACurrentMediaTime()
     if end {
-      stops += 1
+      Clicker.shared.play(intensity: 1, sharpness: 0.3)
     } else if major {
-      notches += 1
+      Clicker.shared.play(intensity: 0.85, sharpness: 0.75)
     } else if now - last > 0.03 {
-      ticks += 1
+      Clicker.shared.play(intensity: 0.45, sharpness: 0.9)
     } else {
       return
     }
     last = now
+  }
+}
+
+/// Short transient taps through Core Haptics: crisper than the system
+/// presets, and it says why when it can't play.
+@MainActor final class Clicker {
+  static let shared = Clicker()
+  private var engine: CHHapticEngine?
+  private let log = Logger(subsystem: "com.nishantroy.latteartcoach", category: "haptics")
+
+  func wake() {
+    guard engine == nil else { return }
+    let supported = CHHapticEngine.capabilitiesForHardware().supportsHaptics
+    log.notice("haptics supported: \(supported)")
+    guard supported else { return }
+    do {
+      let engine = try CHHapticEngine()
+      engine.isAutoShutdownEnabled = true
+      engine.playsHapticsOnly = true
+      engine.resetHandler = { [weak engine] in try? engine?.start() }
+      engine.stoppedHandler = { [log] reason in log.notice("haptic engine stopped: \(reason.rawValue)") }
+      try engine.start()
+      self.engine = engine
+      log.notice("haptic engine started")
+    } catch {
+      log.error("haptic engine failed: \(error.localizedDescription)")
+    }
+  }
+
+  func play(intensity: Float, sharpness: Float) {
+    wake()
+    guard let engine else { return }
+    do {
+      let event = CHHapticEvent(eventType: .hapticTransient, parameters: [
+        CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity),
+        CHHapticEventParameter(parameterID: .hapticSharpness, value: sharpness),
+      ], relativeTime: 0)
+      try engine.makePlayer(with: CHHapticPattern(events: [event], parameters: [])).start(atTime: CHHapticTimeImmediate)
+    } catch {
+      log.error("haptic play failed: \(error.localizedDescription)")
+      try? engine.start()
+    }
   }
 }
 
