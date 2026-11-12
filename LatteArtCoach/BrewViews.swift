@@ -14,15 +14,15 @@ struct DrinkLogCard: View {
         HStack {
           Text("Your drink").font(.display(.title3))
           Spacer()
-          Text(lines.isEmpty ? "Log it" : "Edit").font(.subheadline.weight(.semibold)).foregroundStyle(Color.crema)
+          Text(lines.isEmpty ? "Log it" : "Edit").font(.ui(.subheadline, .semibold)).foregroundStyle(Color.crema)
         }
         if lines.isEmpty {
           Text("Log the beans, shot and how it tasted. It turns into grinder advice and shows what you like.")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .font(.ui(.subheadline))
+            .foregroundStyle(Color.pewter)
         } else {
           ForEach(lines, id: \.self) { line in
-            Text(line).font(.subheadline).foregroundStyle(Color.espresso)
+            Text(line).font(.ui(.subheadline)).foregroundStyle(Color.espresso)
           }
         }
       }
@@ -95,8 +95,8 @@ struct DrinkLogEditor: View {
             .padding(.vertical, 12)
             .background(Color.well.opacity(0.6), in: .capsule)
             Text("New pours start from your last pour's details, so you only change what changed.")
-              .font(.footnote)
-              .foregroundStyle(.secondary)
+              .font(.ui(.footnote))
+              .foregroundStyle(Color.pewter)
           }
           .card()
 
@@ -113,18 +113,18 @@ struct DrinkLogEditor: View {
               HStack(spacing: 12) {
                 RoastBadge(level: pour.bean?.roastLevel)
                 VStack(alignment: .leading, spacing: 2) {
-                  Text(pour.bean?.name ?? "No beans logged").font(.body.weight(.semibold)).foregroundStyle(Color.espresso)
-                  if let roaster = pour.bean?.roaster { Text(roaster).font(.footnote).foregroundStyle(.secondary) }
+                  Text(pour.bean?.name ?? "No beans logged").font(.ui(.body, .semibold)).foregroundStyle(Color.espresso)
+                  if let roaster = pour.bean?.roaster { Text(roaster).font(.ui(.footnote)).foregroundStyle(Color.pewter) }
                 }
                 Spacer()
-                Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                Image(systemName: "chevron.up.chevron.down").font(.ui(.footnote, .semibold)).foregroundStyle(Color.pewter)
               }
               .contentShape(.rect)
             }
             .accessibilityLabel("Beans")
             Button { addingBean = true } label: {
               Label("Add new beans…", systemImage: "plus")
-                .font(.subheadline.weight(.semibold))
+                .font(.ui(.subheadline, .semibold))
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(Color.well.opacity(0.6), in: .capsule)
             }
@@ -219,7 +219,7 @@ struct NewBeanForm: View {
           if scanning {
             HStack(spacing: 10) {
               ProgressView()
-              Text("Reading the bag…").foregroundStyle(.secondary)
+              Text("Reading the bag…").foregroundStyle(Color.pewter)
             }
             .frame(maxWidth: .infinity, minHeight: 96)
             .background(Color.card, in: .rect(cornerRadius: 20, style: .continuous))
@@ -259,7 +259,7 @@ struct NewBeanForm: View {
             SlidingPicker(options: BeanLabel.RoastLevel.allCases,
                           selection: Binding(get: { roastLevel }, set: { roastLevel = $0; roastLevelIsGuess = false }),
                           allowsNone: true) { level, _ in
-              Text(level == .mediumDark ? "Med-dark" : level.displayName).font(.footnote.weight(.semibold))
+              Text(level == .mediumDark ? "Med-dark" : level.displayName).font(.ui(.footnote, .semibold))
             }
           }
           .padding(.vertical, 4)
@@ -398,8 +398,8 @@ private struct ScanTile: View {
 
   var body: some View {
     VStack(spacing: 8) {
-      Image(systemName: symbol).font(.title2.weight(.medium))
-      Text(title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
+      Image(systemName: symbol).font(.ui(.title2, .medium))
+      Text(title).font(.ui(.subheadline, .semibold)).multilineTextAlignment(.center)
     }
     .foregroundStyle(prominent ? Color.white : Color.crema)
     .frame(maxWidth: .infinity, minHeight: 96)

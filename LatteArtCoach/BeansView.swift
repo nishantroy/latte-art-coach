@@ -18,11 +18,11 @@ struct BeansView: View {
           Text(preferences.ratedDrinks == 0
             ? "Rate how your drinks taste (tap “Your drink” on a result) and this fills in with what you like."
             : "\(preferences.ratedDrinks) rated drink\(preferences.ratedDrinks == 1 ? "" : "s") so far. Comparisons show up once there are \(TastePreferences.minimumDrinks)+ drinks of each kind.")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .font(.ui(.subheadline))
+            .foregroundStyle(Color.pewter)
         }
         ForEach(preferences.findings) { finding in
-          Label(finding.text, systemImage: icon(finding.kind)).font(.subheadline)
+          Label(finding.text, systemImage: icon(finding.kind)).font(.ui(.subheadline))
         }
       } header: {
         Text("What you like")
@@ -89,17 +89,17 @@ private struct BeanRow: View {
       RoastBadge(level: bean.roastLevel)
       VStack(alignment: .leading, spacing: 3) {
         HStack {
-          Text(bean.name).font(.body.weight(.semibold))
+          Text(bean.name).font(.ui(.body, .semibold))
           Spacer()
           if let rating = summary.averageRating {
-            Text(String(format: "%.1f★", rating)).font(.subheadline.monospacedDigit()).foregroundStyle(Color.measure)
+            Text(String(format: "%.1f★", rating)).font(.ui(.subheadline, tabular: true)).foregroundStyle(Color.measure)
           }
         }
-        Text(BeanFacts.line(bean)).font(.footnote).foregroundStyle(.secondary)
+        Text(BeanFacts.line(bean)).font(.ui(.footnote)).foregroundStyle(Color.pewter)
         Text(summary.pourCount == 0 ? "No pours yet"
           : "\(summary.pourCount) pour\(summary.pourCount == 1 ? "" : "s") · art avg \(Int((summary.averageScore ?? 0).rounded()))")
-          .font(.footnote)
-          .foregroundStyle(.secondary)
+          .font(.ui(.footnote))
+          .foregroundStyle(Color.pewter)
       }
     }
     .padding(.vertical, 2)
@@ -159,12 +159,12 @@ struct BeanDetailView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
         VStack(alignment: .leading, spacing: 6) {
-          Text(BeanFacts.line(bean)).font(.subheadline).foregroundStyle(.secondary)
+          Text(BeanFacts.line(bean)).font(.ui(.subheadline)).foregroundStyle(Color.pewter)
           if !bean.tastingNotes.isEmpty {
-            Text("On the bag: " + bean.tastingNotes.joined(separator: ", ")).font(.subheadline)
+            Text("On the bag: " + bean.tastingNotes.joined(separator: ", ")).font(.ui(.subheadline))
           }
           if bean.roastLevelIsGuess, bean.roastLevel != nil {
-            Text("Roast level guessed from the bag.").font(.caption).foregroundStyle(.secondary)
+            Text("Roast level guessed from the bag.").font(.ui(.caption)).foregroundStyle(Color.pewter)
           }
         }
 
@@ -184,8 +184,8 @@ struct BeanDetailView: View {
         if let best = DialIn.bestSettings(for: BrewDetails(beanName: bean.name, roaster: bean.roaster),
                                           in: allPours.map(\.record)) {
           VStack(alignment: .leading, spacing: 4) {
-            Label(best.title, systemImage: "dial.medium").font(.subheadline.bold())
-            Text(best.detail).font(.subheadline).foregroundStyle(.secondary)
+            Label(best.title, systemImage: "dial.medium").font(.ui(.subheadline, .bold))
+            Text(best.detail).font(.ui(.subheadline)).foregroundStyle(Color.pewter)
           }
           .card()
         }
@@ -193,7 +193,7 @@ struct BeanDetailView: View {
         if !noticed.isEmpty {
           VStack(alignment: .leading, spacing: 6) {
             Text("Flavors you noticed").font(.display(.title3))
-            Text(noticed.map { "\($0.note) (\($0.count)×)" }.joined(separator: ", ")).font(.subheadline)
+            Text(noticed.map { "\($0.note) (\($0.count)×)" }.joined(separator: ", ")).font(.ui(.subheadline))
           }
           .card()
         }
@@ -201,7 +201,7 @@ struct BeanDetailView: View {
         if let notes = bean.notes {
           VStack(alignment: .leading, spacing: 6) {
             Text("Your notes").font(.display(.title3))
-            Text(notes).font(.subheadline)
+            Text(notes).font(.ui(.subheadline))
           }
           .card()
         }
@@ -213,11 +213,11 @@ struct BeanDetailView: View {
               NavigationLink(value: Route.pour(pour)) {
                 HStack {
                   Text(pour.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
-                    .font(.subheadline)
+                    .font(.ui(.subheadline))
                   Spacer()
-                  if let stars = pour.drinkRating { Text("\(stars)★").font(.subheadline).foregroundStyle(Color.measure) }
+                  if let stars = pour.drinkRating { Text("\(stars)★").font(.ui(.subheadline)).foregroundStyle(Color.measure) }
                   Text("\(pour.score)").font(.number(17)).foregroundStyle(pour.score >= 65 ? Color.espresso : Color.weak)
-                  Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                  Image(systemName: "chevron.right").font(.ui(.caption)).foregroundStyle(Color.faint)
                 }
                 .padding(.vertical, 4)
                 .contentShape(.rect)

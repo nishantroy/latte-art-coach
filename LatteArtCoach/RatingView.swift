@@ -61,8 +61,8 @@ struct RateFirstView: View {
         VStack(spacing: 6) {
           Text("How would you rate it?").font(.display(.title2))
           Text("Your take first, before the app's. It's what tunes the scoring.")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .font(.ui(.subheadline))
+            .foregroundStyle(Color.pewter)
             .multilineTextAlignment(.center)
         }
         RatingReadout(rating: pour.rating)
@@ -75,8 +75,8 @@ struct RateFirstView: View {
           .disabled(pour.rating == nil)
           .accessibilityIdentifier("reveal")
           Button("Skip rating", action: onReveal)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .font(.ui(.subheadline))
+            .foregroundStyle(Color.pewter)
             .frame(minHeight: 44)
         }
       }

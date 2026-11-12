@@ -171,19 +171,19 @@ struct LiveCameraView: View {
     VStack {
       HStack {
         Button { onFinish(nil) } label: {
-          Image(systemName: "xmark").font(.title3.weight(.semibold)).frame(width: 44, height: 44)
+          Image(systemName: "xmark").font(.ui(.title3, .semibold)).frame(width: 44, height: 44)
             .glassEffect(.regular.interactive(), in: .circle)
         }
         .accessibilityLabel("Close")
         Spacer()
         Label { Text(pattern.displayName) } icon: { PatternGlyph(pattern: pattern).frame(width: 14, height: 14) }
-          .font(.subheadline.weight(.semibold)).padding(.horizontal, 14).padding(.vertical, 10)
+          .font(.ui(.subheadline, .semibold)).padding(.horizontal, 14).padding(.vertical, 10)
           .glassEffect(.regular, in: .capsule)
       }
       .padding(.horizontal)
       Spacer()
       Text(frame?.framing.hint ?? "Point the camera down at the cup")
-        .font(.subheadline.weight(.semibold))
+        .font(.ui(.subheadline, .semibold))
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
         .glassEffect(ready ? .regular.tint(Color.measure.opacity(0.5)) : .regular, in: .capsule)

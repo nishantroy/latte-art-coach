@@ -19,7 +19,7 @@ struct HistoryView: View {
         SlidingPicker(options: Pattern.allCases, selection: $pattern) { option, _ in
           HStack(spacing: 6) {
             PatternGlyph(pattern: option).frame(width: 14, height: 14)
-            Text(option.displayName).font(.subheadline.weight(.semibold))
+            Text(option.displayName).font(.ui(.subheadline, .semibold))
           }
           .accessibilityElement(children: .combine)
           .accessibilityLabel(option.displayName)
@@ -83,10 +83,10 @@ private struct PourRow: View {
       .frame(width: 52, height: 52)
       .clipShape(.rect(cornerRadius: 12))
       VStack(alignment: .leading, spacing: 3) {
-        Text(pour.date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))).font(.subheadline.weight(.semibold))
+        Text(pour.date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))).font(.ui(.subheadline, .semibold))
         Text("\(pour.date.formatted(date: .omitted, time: .shortened)) · " + (pour.rating.map { "You: \($0)/10" } ?? "Not rated"))
-          .font(.footnote)
-          .foregroundStyle(.secondary)
+          .font(.ui(.footnote))
+          .foregroundStyle(Color.pewter)
       }
       Spacer()
       Text("\(pour.score)")
@@ -112,13 +112,13 @@ private struct ProgressSection: View {
         stat("\(pours.map(\.score).max() ?? 0)", "Best")
       }
       if pours.count >= 2 { chart }
-      Text(headline).font(.subheadline).foregroundStyle(.secondary)
+      Text(headline).font(.ui(.subheadline)).foregroundStyle(Color.pewter)
       VStack(spacing: 10) {
         ForEach(summary.trends, id: \.component) { trend in
           HStack(spacing: 10) {
-            Text(trend.component.label(for: summary.pattern)).font(.subheadline).frame(width: 104, alignment: .leading)
+            Text(trend.component.label(for: summary.pattern)).font(.ui(.subheadline)).frame(width: 104, alignment: .leading)
             Meter(value: trend.recent)
-            Text("\(Int((trend.recent * 100).rounded()))").font(.subheadline.monospacedDigit()).frame(width: 30, alignment: .trailing)
+            Text("\(Int((trend.recent * 100).rounded()))").font(.ui(.subheadline, tabular: true)).frame(width: 30, alignment: .trailing)
             Group {
               if let change = trend.change, abs(change) >= 0.05 {
                 Image(systemName: change > 0 ? "arrow.up.right" : "arrow.down.right")
@@ -126,15 +126,15 @@ private struct ProgressSection: View {
                   .accessibilityLabel(change > 0 ? "up" : "down")
               }
             }
-            .font(.caption.bold())
+            .font(.ui(.caption, .bold))
             .frame(width: 14)
           }
         }
       }
       if !summary.disagreements.isEmpty {
         Label("The score and your rating disagree on \(summary.disagreements.count) of \(summary.ratedCount) rated pours. Export them so the score can be tuned.", systemImage: "exclamationmark.bubble")
-          .font(.footnote)
-          .foregroundStyle(.secondary)
+          .font(.ui(.footnote))
+          .foregroundStyle(Color.pewter)
       }
     }
     .padding(.vertical, 4)

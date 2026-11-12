@@ -14,7 +14,7 @@ struct TasteFields: View {
       SlidingPicker(options: DrinkTaste.Balance.allCases,
                     selection: Binding(get: { pour.taste.balance }, set: { b in update { $0.balance = b } }),
                     allowsNone: true) { balance, _ in
-        Text(balance.displayName).font(.subheadline.weight(.semibold))
+        Text(balance.displayName).font(.ui(.subheadline, .semibold))
       }
       .accessibilityIdentifier("taste-balance")
 
@@ -37,9 +37,9 @@ struct TasteFields: View {
         }
         Spacer()
         Text(["", "Didn't like it", "Meh", "Fine", "Good", "Loved it"][pour.drinkRating ?? 0])
-          .font(.subheadline)
+          .font(.ui(.subheadline))
           .lineLimit(1)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Color.pewter)
           .contentTransition(.opacity)
       }
       .sensoryFeedback(.selection, trigger: pour.drinkRating)
@@ -59,7 +59,7 @@ struct TasteFields: View {
         }
         .sensoryFeedback(.selection, trigger: pour.tastedNotes)
         TextField("Add a flavor", text: $newNote)
-          .font(.subheadline)
+          .font(.ui(.subheadline))
           .submitLabel(.done)
           .padding(.horizontal, 14)
           .padding(.vertical, 10)
@@ -104,27 +104,27 @@ struct DialInCard: View {
         Text("Dial in").font(.display(.title3))
         if tips.isEmpty {
           Label("Shot looks on target for \(roastName). Keep it there.", systemImage: "checkmark.circle")
-            .font(.subheadline)
+            .font(.ui(.subheadline))
             .foregroundStyle(Color.espresso)
         }
         ForEach(tips) { tip in
           HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon(tip.kind))
-              .font(.footnote.weight(.semibold))
+              .font(.ui(.footnote, .semibold))
               .foregroundStyle(Color.crema)
               .frame(width: 28, height: 28)
               .background(Color.crema.opacity(0.12), in: .circle)
             VStack(alignment: .leading, spacing: 3) {
-              Text(tip.title).font(.subheadline.weight(.semibold))
-              Text(tip.detail).font(.subheadline).foregroundStyle(.secondary)
+              Text(tip.title).font(.ui(.subheadline, .semibold))
+              Text(tip.detail).font(.ui(.subheadline)).foregroundStyle(Color.pewter)
             }
           }
           .frame(maxWidth: .infinity, alignment: .leading)
         }
         let target = DialIn.target(for: pour.bean?.roastLevel)
         Text("Usual target for \(roastName): 1:\(f(target.ratio.lowerBound))–\(f(target.ratio.upperBound)) in \(Int(target.seconds.lowerBound))–\(Int(target.seconds.upperBound)) s. Taste wins over the numbers.")
-          .font(.footnote)
-          .foregroundStyle(.secondary)
+          .font(.ui(.footnote))
+          .foregroundStyle(Color.pewter)
       }
       .card()
       .accessibilityIdentifier("dial-in")

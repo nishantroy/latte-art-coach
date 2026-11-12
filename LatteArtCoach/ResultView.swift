@@ -23,7 +23,7 @@ struct ResultView: View {
           .onTapGesture { withAnimation(.settle) { showOverlay.toggle() } }
           .overlay(alignment: .bottomTrailing) {
             Image(systemName: showOverlay ? "eye.fill" : "eye.slash.fill")
-              .font(.footnote.weight(.semibold))
+              .font(.ui(.footnote, .semibold))
               .foregroundStyle(.white)
               .frame(width: 34, height: 34)
               .glassEffect(.regular.tint(.black.opacity(0.35)), in: .circle)
@@ -37,7 +37,7 @@ struct ResultView: View {
         if let looks = resemblance {
           Button { onRescore(looks) } label: {
             Label("This reads more like a \(looks.noun). Score it as one", systemImage: "arrow.triangle.2.circlepath")
-              .font(.subheadline)
+              .font(.ui(.subheadline))
               .frame(maxWidth: .infinity, alignment: .leading)
           }
           .buttonStyle(.pressCard)
@@ -85,7 +85,7 @@ struct ResultView: View {
       if let pour {
         Button { editingRating = true } label: {
           Label(pour.rating.map { "You rated it \($0)/10" } ?? "Add your rating", systemImage: "pencil")
-            .font(.subheadline.weight(.medium))
+            .font(.ui(.subheadline, .medium))
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
         }
@@ -122,9 +122,9 @@ struct ResultView: View {
           ForEach(PourScore.Component.allCases, id: \.self) { component in
             let value = analysis.score.components[component] ?? 0
             HStack {
-              Text(component.label(for: analysis.pattern)).font(.subheadline).frame(width: 116, alignment: .leading)
+              Text(component.label(for: analysis.pattern)).font(.ui(.subheadline)).frame(width: 116, alignment: .leading)
               Meter(value: value)
-              Text("\(Int((value * 100).rounded()))").font(.subheadline.monospacedDigit()).frame(width: 32, alignment: .trailing)
+              Text("\(Int((value * 100).rounded()))").font(.ui(.subheadline, tabular: true)).frame(width: 32, alignment: .trailing)
             }
           }
         }
@@ -133,18 +133,18 @@ struct ResultView: View {
           Text("Scored as").eyebrow()
           SlidingPicker(options: Pattern.allCases,
                         selection: Binding(get: { analysis.pattern }, set: { if $0 != analysis.pattern { onRescore($0) } })) { option, _ in
-            Text(option.displayName).font(.subheadline.weight(.semibold))
+            Text(option.displayName).font(.ui(.subheadline, .semibold))
           }
           .accessibilityIdentifier("scored-as")
         }
         Button { adjustingCup = true } label: {
-          Label("Cup outline wrong? Adjust it", systemImage: "circle.dashed").font(.subheadline)
+          Label("Cup outline wrong? Adjust it", systemImage: "circle.dashed").font(.ui(.subheadline))
         }
         .tint(.crema)
         .accessibilityIdentifier("adjust-cup")
         Text("Analyzed on this iPhone in \(analysis.duration.formatted(.units(allowed: [.milliseconds])))")
-          .font(.caption)
-          .foregroundStyle(.secondary)
+          .font(.ui(.caption))
+          .foregroundStyle(Color.pewter)
           .accessibilityIdentifier("analysis-duration")
       }
       .padding(.top, 10)

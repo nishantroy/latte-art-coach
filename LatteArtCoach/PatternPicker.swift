@@ -1,113 +1,174 @@
 import LatteCore
 import SwiftUI
 
-/// A cup from straight above with the pattern poured in it: white rim,
-/// crema, milk. The home screen's hero, and the scoring screen's.
+/// The cup from straight above: a porcelain rim, crema darkening toward the
+/// edge, and the pattern poured in milk with a soft fringe where the white
+/// meets the crema. The home screen's hero and the scoring card's.
+///
+/// - `pour`: plays the pour when the pattern changes, and the first time a
+///   pouring cup appears each session: each layer lands and pushes outward,
+///   the head forms, then the stem pulls through.
+/// - `steam`: three faint wisps drifting up off the cup.
+/// - `scale`: a faint instrument scale round the rim, with a lit mark at the top.
 struct CupHero: View {
   let pattern: Pattern
+  var pour = false
+  var steam = false
+  var scale = false
+  @State private var poured = true
+  /// The pour on appearing plays once a session, so it doesn't repeat every
+  /// time you come back to the tab.
+  @MainActor private static var pouredThisSession = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     GeometryReader { proxy in
-      let s = min(proxy.size.width, proxy.size.height)
+      let side = min(proxy.size.width, proxy.size.height)
+      let cup = scale ? side * 0.82 : side
       ZStack {
-        // The cup's rim, lit from above.
-        Circle()
-          .fill(LinearGradient(colors: [Color(light: 0xFFFFFF, dark: 0x3A3532), Color(light: 0xE9E5E0, dark: 0x24201D)],
-                               startPoint: .top, endPoint: .bottom))
-          .shadow(color: .black.opacity(0.14), radius: s * 0.06, y: s * 0.04)
-        // The coffee: darker toward the edge, as crema is.
-        Circle()
-          .fill(RadialGradient(colors: [Color(light: 0xC68A52, dark: 0xB27A45), Color(light: 0x9A5A2B, dark: 0x82491F),
-                                        Color(light: 0x4E2C16, dark: 0x3C2111)],
-                               center: .center, startRadius: 0, endRadius: s * 0.43))
-          .padding(s * 0.075)
-          .overlay {
-            // The rim's inner edge throws a thin shadow onto the coffee.
-            Circle().strokeBorder(.black.opacity(0.25), lineWidth: s * 0.012).blur(radius: s * 0.01).padding(s * 0.075)
-          }
-        PatternGlyph(pattern: pattern)
-          .foregroundStyle(Color(light: 0xFBF6EE, dark: 0xF4ECE0))
-          .frame(width: s * 0.4, height: s * 0.4)
-          .shadow(color: .black.opacity(0.15), radius: s * 0.01)
-          .id(pattern)
-          .transition(.asymmetric(insertion: .scale(scale: 0.6).combined(with: .opacity),
-                                  removal: .scale(scale: 1.2).combined(with: .opacity)))
+        if scale { Bezel().stroke(Color.idleMajor, lineWidth: 1).frame(width: side, height: side) }
+        if scale {
+          Circle().fill(Color.live).frame(width: 7, height: 7)
+            .shadow(color: Color.live, radius: 5)
+            .offset(y: -side / 2 + 3)
+        }
+        ZStack {
+          // Porcelain rim, lit from above, standing off the ground.
+          Circle()
+            .fill(RadialGradient(colors: [.white, .porcelain, .porcelainEdge], center: UnitPoint(x: 0.4, y: 0.28),
+                                 startRadius: 0, endRadius: cup * 0.62))
+            .shadow(color: .black.opacity(0.45), radius: cup * 0.08, y: cup * 0.07)
+          // The crema, darker toward the edge, with a shadow under the rim.
+          Circle()
+            .fill(RadialGradient(colors: [Color(light: 0xF0B074, dark: 0xF0B074), Color(light: 0xC9783C, dark: 0xC9783C),
+                                          Color(light: 0x7A421F, dark: 0x7A421F), Color(light: 0x4C2812, dark: 0x4C2812)],
+                                 center: UnitPoint(x: 0.48, y: 0.44), startRadius: 0, endRadius: cup * 0.43))
+            .overlay(Circle().strokeBorder(.black.opacity(0.28), lineWidth: cup * 0.012).blur(radius: cup * 0.008))
+            .padding(cup * 0.07)
+          art(size: cup * 0.86)
+          if steam && !reduceMotion { Steam().frame(width: cup * 0.6, height: cup * 0.75).offset(y: -cup * 0.12) }
+        }
+        .frame(width: cup, height: cup)
       }
-      .frame(width: s, height: s)
+      .frame(width: side, height: side)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .aspectRatio(1, contentMode: .fit)
+    .onAppear {
+      guard pour, !Self.pouredThisSession else { return }
+      Self.pouredThisSession = true
+      replay()
+    }
+    .onChange(of: pattern) { if pour { replay() } }
     .accessibilityHidden(true)
+  }
+
+  /// The pattern, group by group, each with its own entrance.
+  private func art(size: CGFloat) -> some View {
+    let groups = LatteArt.groups(for: pattern)
+    return ZStack {
+      ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+        let isPull = index == groups.count - 1 && groups.count > 2
+        let milk = ArtShape(path: group.path)
+        ZStack {
+          // The fringe where milk bleeds into crema.
+          milk.fill(Color(light: 0xEDBE8C, dark: 0xEDBE8C)).blur(radius: size * 0.006).opacity(0.7)
+          milk.fill(Color(light: 0xFBF5EC, dark: 0xFBF5EC))
+        }
+        .scaleEffect(x: poured ? 1 : (isPull ? 1 : 0.6), y: poured ? 1 : (isPull ? 0 : 0.6), anchor: group.anchor)
+        .opacity(poured ? 1 : 0)
+        .animation(reduceMotion ? nil : .pour.delay(Double(index) * 0.18), value: poured)
+      }
+    }
+    .frame(width: size, height: size)
+    .id(pattern)
+  }
+
+  private func replay() {
+    guard !reduceMotion else { poured = true; return }
+    var t = Transaction(); t.disablesAnimations = true
+    withTransaction(t) { poured = false }
+    DispatchQueue.main.async { poured = true }
   }
 }
 
-/// The capture button: a white disc in a ring, like the Camera app's.
+/// A path in the 100×100 art box, scaled to fit.
+private struct ArtShape: Shape {
+  let path: Path
+  func path(in rect: CGRect) -> Path {
+    let s = min(rect.width, rect.height) / 100
+    return path.applying(CGAffineTransform(translationX: rect.midX - 50 * s, y: rect.midY - 50 * s).scaledBy(x: s, y: s))
+  }
+}
+
+/// The faint scale round the cup: a tick every 6°, longer every 30°.
+private struct Bezel: Shape {
+  func path(in rect: CGRect) -> Path {
+    let r = min(rect.width, rect.height) / 2, c = CGPoint(x: rect.midX, y: rect.midY)
+    var p = Path()
+    for i in 0..<60 {
+      let a = Double(i) / 60 * 2 * .pi - .pi / 2
+      let inner = r - (i % 5 == 0 ? r * 0.075 : r * 0.04)
+      p.move(to: CGPoint(x: c.x + inner * cos(a), y: c.y + inner * sin(a)))
+      p.addLine(to: CGPoint(x: c.x + r * cos(a), y: c.y + r * sin(a)))
+    }
+    return p
+  }
+}
+
+/// Three faint wisps drifting up off the cup and fading: slow, ambient,
+/// never more than about 30% opaque.
+private struct Steam: View {
+  var body: some View {
+    TimelineView(.animation(minimumInterval: 1 / 30)) { context in
+      let t = context.date.timeIntervalSinceReferenceDate
+      Canvas { g, size in
+        for i in 0..<3 {
+          let period = 5.4
+          let phase = ((t + Double(i) * 1.8).truncatingRemainder(dividingBy: period)) / period
+          let opacity = phase < 0.25 ? phase / 0.25 * 0.3 : (1 - phase) / 0.75 * 0.3
+          let x = size.width * (0.3 + 0.2 * Double(i))
+          let rise = size.height * 0.25 * phase
+          var p = Path()
+          let base = size.height * 0.95 - rise
+          p.move(to: CGPoint(x: x, y: base))
+          p.addCurve(to: CGPoint(x: x + 4, y: base - size.height * 0.6),
+                     control1: CGPoint(x: x - 14, y: base - size.height * 0.2),
+                     control2: CGPoint(x: x + 16, y: base - size.height * 0.4))
+          g.stroke(p, with: .color(.white.opacity(opacity)), style: StrokeStyle(lineWidth: 9 - Double(i), lineCap: .round))
+        }
+      }
+      .blur(radius: 4)
+    }
+    .allowsHitTesting(false)
+  }
+}
+
+/// The capture button: a porcelain disc in a ring of the press color.
 struct Shutter: View {
-  var symbol = "camera.fill"
+  var symbol: String?
 
   var body: some View {
     ZStack {
-      Circle().strokeBorder(Color.espresso.opacity(0.85), lineWidth: 3).frame(width: 82, height: 82)
-      Circle().fill(Color.crema).frame(width: 68, height: 68)
-      Image(systemName: symbol).font(.title2.weight(.semibold)).foregroundStyle(.white)
+      Circle().strokeBorder(Color.ink.opacity(0.9), lineWidth: 2).frame(width: 84, height: 84)
+      Circle().fill(RadialGradient(colors: [.white, .porcelain, .porcelainEdge], center: UnitPoint(x: 0.4, y: 0.28),
+                                   startRadius: 0, endRadius: 46))
+        .frame(width: 70, height: 70)
+        .shadow(color: .black.opacity(0.4), radius: 6, y: 4)
+      if let symbol {
+        Image(systemName: symbol).font(.title2.weight(.semibold)).foregroundStyle(Color(light: 0x111A2E, dark: 0x111A2E))
+      }
     }
     .contentShape(.circle)
   }
 }
 
-/// A simple drawing of each pattern, in the current foreground style.
+/// A pattern's drawing as a glyph, in the current foreground style.
 struct PatternGlyph: View {
   let pattern: Pattern
 
   var body: some View {
-    Canvas { context, size in
-      let s = min(size.width, size.height)
-      let r = CGRect(x: (size.width - s) / 2, y: (size.height - s) / 2, width: s, height: s)
-      func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * s, y: r.minY + y * s) }
-      /// The lower part of a circle round the stem: a crescent with its tips
-      /// pointing up, from `start` degrees to 180 − `start` through the bottom.
-      /// Traced point by point as its own subpath, so nothing joins crescents.
-      func crescent(_ p: inout Path, centerY: CGFloat, radius: CGFloat, from start: Double) {
-        let steps = 24
-        for i in 0...steps {
-          let a = (start + (180 - 2 * start) * Double(i) / Double(steps)) * .pi / 180
-          let q = pt(0.5 + radius * cos(a), centerY + radius * sin(a))
-          i == 0 ? p.move(to: q) : p.addLine(to: q)
-        }
-      }
-      switch pattern {
-      case .heart:
-        // The icon's heart, with its pull-through tail.
-        var p = Path()
-        p.move(to: pt(0.5, 0.80))
-        p.addCurve(to: pt(0.08, 0.34), control1: pt(0.26, 0.64), control2: pt(0.08, 0.52))
-        p.addCurve(to: pt(0.31, 0.12), control1: pt(0.08, 0.20), control2: pt(0.18, 0.12))
-        p.addCurve(to: pt(0.5, 0.25), control1: pt(0.40, 0.12), control2: pt(0.47, 0.17))
-        p.addCurve(to: pt(0.69, 0.12), control1: pt(0.53, 0.17), control2: pt(0.60, 0.12))
-        p.addCurve(to: pt(0.92, 0.34), control1: pt(0.82, 0.12), control2: pt(0.92, 0.20))
-        p.addCurve(to: pt(0.5, 0.80), control1: pt(0.92, 0.52), control2: pt(0.74, 0.64))
-        p.closeSubpath()
-        context.fill(p, with: .foreground)
-        context.fill(Path(CGRect(x: r.minX + s * 0.485, y: r.minY + s * 0.76, width: s * 0.03, height: s * 0.18)), with: .foreground)
-      case .tulip:
-        // A round head with two crescents wrapped under it, on a short stem.
-        context.fill(Path(ellipseIn: CGRect(x: r.minX + s * 0.32, y: r.minY + s * 0.08, width: s * 0.36, height: s * 0.28)), with: .foreground)
-        var p = Path()
-        crescent(&p, centerY: 0.18, radius: 0.30, from: 22)
-        crescent(&p, centerY: 0.20, radius: 0.43, from: 28)
-        context.stroke(p, with: .foreground, style: StrokeStyle(lineWidth: s * 0.085, lineCap: .round))
-        context.fill(Path(roundedRect: CGRect(x: r.minX + s * 0.47, y: r.minY + s * 0.66, width: s * 0.06, height: s * 0.28), cornerRadius: s * 0.03), with: .foreground)
-      case .rosetta:
-        // Many thin crescents up a stem, smallest at the top.
-        var p = Path()
-        p.move(to: pt(0.5, 0.06))
-        p.addLine(to: pt(0.5, 0.96))
-        for i in 0..<5 {
-          crescent(&p, centerY: 0.02 + CGFloat(i) * 0.115, radius: 0.08 + CGFloat(i) * 0.06, from: 28)
-        }
-        context.stroke(p, with: .foreground, style: StrokeStyle(lineWidth: s * 0.065, lineCap: .round, lineJoin: .round))
-      }
-    }
-    .accessibilityHidden(true)
+    LatteArtShape(pattern: pattern, small: true)
+      .accessibilityHidden(true)
   }
 }

@@ -1,23 +1,55 @@
+import CoreText
 import SwiftUI
 import UIKit
 
-/// The app's palette: quiet warm neutrals, one accent taken from the cup.
-/// - crema: the brand color (selection, primary actions)
-/// - measure: amber, for anything the app measured (score arc, axis, meters)
-/// - milk / card: the page and the surfaces on it
-/// - espresso: text and glyphs
+// MARK: - Color
+
+/// Midnight & Brass. One system, two lights:
+/// - live (brass): something measured or happening now: a lit scale, the
+///   score arc, a needle, a trend. Also tappable text, in a shade that reads.
+/// - press: the filled control you press: porcelain on midnight, ink on glaze.
+/// - porcelain: what you touch: thumbs, knobs, the cup. Same in both modes.
+/// - ground / surface / well: the room, the cards in it, the recesses.
+///
+/// The old names (milk, card, crema, measure, espresso, thumb) are kept as the
+/// roles they always had, so every screen follows the palette.
 extension Color {
-  static let crema = Color(light: 0xB0692E, dark: 0xE2A46A)
-  static let measure = Color(light: 0xE39A17, dark: 0xF2B33D)
-  static let milk = Color(light: 0xF3F1EE, dark: 0x0B0A09)
-  static let card = Color(light: 0xFFFFFF, dark: 0x1B1917)
-  static let espresso = Color(light: 0x1C1917, dark: 0xF5F2EE)
-  /// Terracotta, for weak scores: warm like the rest, never traffic-light red.
-  static let weak = Color(light: 0xB5533A, dark: 0xE0846A)
-  /// Recessed tracks behind controls and meters.
-  static let well = Color(light: 0xE7E3DE, dark: 0x2A2724)
-  /// A raised thumb on a well: lighter than the well in both modes.
-  static let thumb = Color(light: 0xFFFFFF, dark: 0x4A4541)
+  /// The page. Midnight in the dark, glaze in the light.
+  static let ground = Color(light: 0xF2F0EB, dark: 0x0B1020)
+  /// Cards and sheets on the page.
+  static let surface = Color(light: 0xFFFFFF, dark: 0x151C30)
+  /// Recessed tracks behind switches, meters and dials.
+  static let well = Color(light: 0xE4E1DA, dark: 0x070B16)
+  /// Text and glyphs.
+  static let ink = Color(light: 0x111A2E, dark: 0xEEF0F6)
+  /// Secondary text (5:1 or better on both grounds).
+  static let pewter = Color(light: 0x5F677A, dark: 0x8F97AD)
+  /// Tertiary text: timestamps, inactive tabs (4.5:1 or better).
+  static let faint = Color(light: 0x676D7E, dark: 0x7D86A0)
+  /// Live: lit scales, arcs, dots. Deeper on porcelain so graphics hold 3:1.
+  static let live = Color(light: 0xA8823A, dark: 0xD9B46C)
+  /// Brass for text and tappable labels: deep enough to read on white.
+  static let liveText = Color(light: 0x8A6A2C, dark: 0xD9B46C)
+  /// The filled primary control, and the text on it.
+  static let press = Color(light: 0x111A2E, dark: 0xF1EEE9)
+  static let onPress = Color(light: 0xF2F0EB, dark: 0x0B1020)
+  /// Porcelain: knobs, thumbs and the cup. Identical in both modes.
+  static let porcelain = Color(light: 0xF1EEE9, dark: 0xF1EEE9)
+  static let porcelainEdge = Color(light: 0xD6D0C7, dark: 0xCFC8BE)
+  /// Weak readings: ember in the dark, brick in the light. Always paired
+  /// with a ▼ so it never relies on color alone.
+  static let weak = Color(light: 0xB5453A, dark: 0xE07A63)
+  /// Idle scale ticks and empty meter segments.
+  static let idle = Color(light: 0xDCD8D0, dark: 0x232B42)
+  static let idleMajor = Color(light: 0xA9ADB8, dark: 0x47506A)
+
+  // The roles the screens were written against.
+  static let milk = ground
+  static let card = surface
+  static let espresso = ink
+  static let crema = liveText
+  static let measure = live
+  static let thumb = porcelain
 
   init(light: UInt32, dark: UInt32) {
     self.init(uiColor: UIColor { traits in UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light) })
@@ -31,22 +63,113 @@ extension UIColor {
   }
 }
 
+/// The porcelain of a knob or thumb: lit from the upper left.
+struct PorcelainFill: View {
+  var body: some View {
+    RadialGradient(colors: [.white, .porcelain, .porcelainEdge], center: UnitPoint(x: 0.4, y: 0.25),
+                   startRadius: 0, endRadius: 60)
+  }
+}
+
+// MARK: - Type
+
+/// Archivo, one variable family: wide (125%) and bold for titles, light and
+/// tabular for readouts, wide caps for labels, normal width for reading.
+enum Archivo {
+  private static let weightAxis = 0x7767_6874  // 'wght'
+  private static let widthAxis = 0x7764_7468   // 'wdth'
+
+  /// Registers the bundled font for this process. Call once at launch.
+  static func register() {
+    guard let url = Bundle.main.url(forResource: "Archivo", withExtension: "ttf") else { return }
+    CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+  }
+
+  static func uiFont(size: CGFloat, weight: CGFloat, width: CGFloat, tabular: Bool = false) -> UIFont {
+    var attributes: [UIFontDescriptor.AttributeName: Any] = [
+      .family: "Archivo",
+      UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [weightAxis: weight, widthAxis: width],
+    ]
+    if tabular {
+      attributes[.featureSettings] = [[UIFontDescriptor.FeatureKey.type: kNumberSpacingType,
+                                       UIFontDescriptor.FeatureKey.selector: kMonospacedNumbersSelector]]
+    }
+    return UIFont(descriptor: UIFontDescriptor(fontAttributes: attributes), size: size)
+  }
+}
+
+extension Font.TextStyle {
+  /// The base size Dynamic Type scales from, and the UIKit style it follows.
+  fileprivate var base: (size: CGFloat, ui: UIFont.TextStyle) {
+    switch self {
+    case .largeTitle: (34, .largeTitle)
+    case .title: (28, .title1)
+    case .title2: (22, .title2)
+    case .title3: (20, .title3)
+    case .headline: (17, .headline)
+    case .body: (17, .body)
+    case .callout: (16, .callout)
+    case .subheadline: (15, .subheadline)
+    case .footnote: (13, .footnote)
+    case .caption: (12, .caption1)
+    case .caption2: (11, .caption2)
+    @unknown default: (17, .body)
+    }
+  }
+}
+
+extension Font.Weight {
+  fileprivate var axis: CGFloat {
+    switch self {
+    case .ultraLight: 100
+    case .thin: 200
+    case .light: 300
+    case .regular: 400
+    case .medium: 500
+    case .semibold: 600
+    case .bold: 700
+    case .heavy: 800
+    case .black: 900
+    default: 400
+    }
+  }
+}
+
 extension Font {
-  /// Headings: SF Pro, semibold. Plain and precise, like the system apps.
-  static func display(_ style: Font.TextStyle) -> Font { .system(style, weight: .semibold) }
+  /// Archivo at a size that follows Dynamic Type for `style`.
+  static func archivo(_ size: CGFloat, weight: CGFloat = 400, width: CGFloat = 100,
+                      relativeTo style: Font.TextStyle = .body, tabular: Bool = false) -> Font {
+    let scaled = UIFontMetrics(forTextStyle: style.base.ui).scaledValue(for: size)
+    return Font(Archivo.uiFont(size: scaled, weight: weight, width: width, tabular: tabular) as CTFont)
+  }
+
+  /// Reading and UI text: Archivo at normal width.
+  static func ui(_ style: Font.TextStyle, _ weight: Font.Weight = .regular, tabular: Bool = false) -> Font {
+    archivo(style.base.size, weight: weight.axis, width: 100, relativeTo: style, tabular: tabular)
+  }
+
+  /// Titles: Archivo stretched to 125%, bold. The app's voice.
+  static func display(_ style: Font.TextStyle) -> Font {
+    archivo(style.base.size, weight: 700, width: 125, relativeTo: style)
+  }
+
   /// Numbers in rows and stats: tabular, so they line up and don't jitter.
-  static func number(_ size: CGFloat) -> Font { .system(size: size, weight: .semibold).monospacedDigit() }
+  static func number(_ size: CGFloat) -> Font { archivo(size, weight: 600, relativeTo: .body, tabular: true) }
+
   /// Big instrument readouts (the score, a rating, a dose): light and large.
-  static func readout(_ size: CGFloat) -> Font { .system(size: size, weight: .light).monospacedDigit() }
+  static func readout(_ size: CGFloat) -> Font { archivo(size, weight: 200, relativeTo: .largeTitle, tabular: true) }
+
+  /// Small wide caps for labels on instruments ("DOSE", "NEXT POUR").
+  static var label: Font { archivo(11, weight: 600, width: 112, relativeTo: .caption2) }
 }
 
 extension View {
-  /// The standard surface for a section: borderless, softly lifted.
+  /// The standard surface for a section: a card on the page.
   func card() -> some View { modifier(CardSurface()) }
 
-  /// A small uppercase label above a value or a group ("DOSE", "NEXT POUR").
+  /// A small wide-caps label above a value or a group ("DOSE", "NEXT POUR").
   func eyebrow() -> some View {
-    font(.caption.weight(.semibold)).textCase(.uppercase).tracking(0.8).foregroundStyle(.secondary)
+    font(.label).textCase(.uppercase).tracking(1.6).foregroundStyle(Color.pewter)
   }
 }
 
@@ -59,26 +182,31 @@ private struct CardSurface: ViewModifier {
       .frame(maxWidth: .infinity, alignment: .leading)
       .background {
         RoundedRectangle(cornerRadius: 24, style: .continuous)
-          .fill(Color.card)
-          .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.05), radius: 16, y: 6)
+          .fill(Color.surface)
+          .shadow(color: Color(red: 17 / 255, green: 26 / 255, blue: 46 / 255).opacity(scheme == .dark ? 0 : 0.07),
+                  radius: 18, y: 8)
       }
-      // Dark mode has no shadows to lift a surface; a faint edge does it.
+      // In the dark there's no shadow to lift a card; a faint top edge does it.
       .overlay {
         RoundedRectangle(cornerRadius: 24, style: .continuous)
-          .strokeBorder(.white.opacity(scheme == .dark ? 0.06 : 0))
+          .strokeBorder(LinearGradient(colors: [.white.opacity(scheme == .dark ? 0.07 : 0), .clear],
+                                       startPoint: .top, endPoint: .bottom))
       }
   }
 }
+
+// MARK: - Motion
 
 extension Animation {
   /// The app's one motion curve for state changes: quick, no bounce.
   static let settle = Animation.smooth(duration: 0.35)
   /// For a thumb sliding under a finger: fast, with a hint of follow-through.
   static let glide = Animation.snappy(duration: 0.28, extraBounce: 0.04)
+  /// Things settling like milk into espresso: a soft spring.
+  static let pour = Animation.spring(duration: 0.9, bounce: 0.12)
 }
 
-/// Custom tappable surfaces (pattern cards, rating chips, cards that open a
-/// sheet): they give under the finger, like a system button.
+/// Custom tappable surfaces: they give under the finger, like a system button.
 struct PressStyle: ButtonStyle {
   var scale: CGFloat = 0.96
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -97,19 +225,20 @@ extension ButtonStyle where Self == PressStyle {
   static var pressCard: PressStyle { PressStyle(scale: 0.985) }
 }
 
-/// The app's main action: a full-width crema capsule in Liquid Glass.
+/// The app's main action: a full-width capsule in the press color.
 struct PrimaryButtonStyle: ButtonStyle {
   @Environment(\.isEnabled) private var isEnabled
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .font(.headline)
-      .foregroundStyle(isEnabled ? Color.white : Color.secondary)
-      .frame(maxWidth: .infinity, minHeight: 54)
+      .font(.archivo(16, weight: 700, width: 112, relativeTo: .headline))
+      .foregroundStyle(isEnabled ? Color.onPress : Color.faint)
+      .frame(maxWidth: .infinity, minHeight: 56)
+      .background(isEnabled ? Color.press : Color.surface, in: .capsule)
       .contentShape(.capsule)
-      .glassEffect(isEnabled ? .regular.tint(.crema).interactive() : .regular, in: .capsule)
       .scaleEffect(configuration.isPressed ? 0.97 : 1)
       .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+      .animation(.settle, value: isEnabled)
   }
 }
 
@@ -117,8 +246,10 @@ extension ButtonStyle where Self == PrimaryButtonStyle {
   static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
 }
 
-/// A 0–1 bar for a measured part of the score: amber, or terracotta when
-/// it's weak. Fills in when it appears.
+// MARK: - Controls
+
+/// A 0–1 bar for a measured part of the score: brass, or ember when weak.
+/// Fills in when it appears.
 struct Meter: View {
   let value: Double
   @State private var shown = 0.0
@@ -127,13 +258,13 @@ struct Meter: View {
   var body: some View {
     GeometryReader { proxy in
       ZStack(alignment: .leading) {
-        Capsule().fill(Color.well)
+        Capsule().fill(Color.idle)
         Capsule()
-          .fill(value >= 0.5 ? Color.measure : Color.weak)
-          .frame(width: max(4, proxy.size.width * min(max(shown, 0), 1)))
+          .fill(value >= 0.5 ? Color.live : Color.weak)
+          .frame(width: max(3, proxy.size.width * min(max(shown, 0), 1)))
       }
     }
-    .frame(height: 4)
+    .frame(height: 3)
     .onAppear {
       if reduceMotion { shown = value } else { withAnimation(.smooth(duration: 0.7).delay(0.1)) { shown = value } }
     }
@@ -142,15 +273,15 @@ struct Meter: View {
   }
 }
 
-/// A row of options with a thumb that glides to the chosen one. Tap an
-/// option, or drag across the control to scrub; each change ticks.
+/// A detent switch: options in a recessed well, the chosen one on a porcelain
+/// thumb that glides to it. Tap an option, or drag across to scrub; each
+/// change ticks.
 struct SlidingPicker<Value: Hashable, Label: View>: View {
   let options: [Value]
   @Binding var selection: Value?
   /// Tapping the chosen option again clears it.
   var allowsNone = false
-  /// A crema thumb with white text, for a value the user gives (a rating),
-  /// rather than a white thumb for a mode.
+  /// Kept for call sites that marked a value the user gives (a rating).
   var accent = false
   var identifier: ((Value) -> String)?
   @ViewBuilder let label: (Value, Bool) -> Label
@@ -175,26 +306,32 @@ struct SlidingPicker<Value: Hashable, Label: View>: View {
           withAnimation(.glide) { selection = on && allowsNone ? nil : option }
         } label: {
           label(option, on)
-            .frame(maxWidth: .infinity, minHeight: 36)
-            .padding(.vertical, 4)
-            .foregroundStyle(on ? (accent ? Color.white : Color.espresso) : Color.secondary)
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .padding(.vertical, 2)
+            // Ink on porcelain in both modes: the thumb is the same porcelain.
+            .foregroundStyle(on ? Color(light: 0x111A2E, dark: 0x111A2E) : Color.pewter)
             .background {
               if on {
-                Capsule()
-                  .fill(accent ? Color.crema : Color.thumb)
-                  .shadow(color: .black.opacity(0.10), radius: 6, y: 2)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                  .fill(LinearGradient(colors: [.white, .porcelain], startPoint: .top, endPoint: .bottom))
+                  .shadow(color: .black.opacity(0.28), radius: 5, y: 3)
                   .matchedGeometryEffect(id: "thumb", in: thumb)
               }
             }
-            .contentShape(.capsule)
+            .contentShape(.rect)
         }
         .buttonStyle(.press)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier(identifier?(option) ?? "")
       }
     }
-    .padding(3)
-    .background(Color.well, in: .capsule)
+    .padding(4)
+    .background {
+      RoundedRectangle(cornerRadius: 18, style: .continuous)
+        .fill(Color.well)
+        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)  // reads as recessed against the card
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.idle.opacity(0.6)))
+    }
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     .simultaneousGesture(
       DragGesture(minimumDistance: 8).onChanged { drag in

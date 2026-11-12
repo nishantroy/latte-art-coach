@@ -167,15 +167,15 @@ struct CoachingSection: View {
         Spacer()
         if isAI {
           Label("Apple Intelligence", systemImage: "apple.intelligence")
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .font(.ui(.caption))
+            .foregroundStyle(Color.pewter)
         }
       }
       switch coach.phase {
       case .thinking:
         HStack(spacing: 8) {
           ProgressView()
-          Text("Your coach is looking at this pour…").font(.subheadline).foregroundStyle(.secondary)
+          Text("Your coach is looking at this pour…").font(.ui(.subheadline)).foregroundStyle(Color.pewter)
         }
         .accessibilityIdentifier("coach-thinking")
       case .writing(let coaching), .done(let coaching):
@@ -184,7 +184,7 @@ struct CoachingSection: View {
         ruleTips
       case .unavailable(let note):
         ruleTips
-        if let note { Text(note).font(.footnote).foregroundStyle(.secondary) }
+        if let note { Text(note).font(.ui(.footnote)).foregroundStyle(Color.pewter) }
       }
     }
     .animation(.settle, value: phaseName)
@@ -229,7 +229,7 @@ struct CoachingSection: View {
     let focus = coaching.focus
     if !focus.isEmpty {
       Text(focus)
-        .font(.body.weight(.semibold))
+        .font(.ui(.body, .semibold))
         .padding(.leading, 10)
         .overlay(alignment: .leading) { Capsule().fill(Color.measure).frame(width: 3) }
         .accessibilityIdentifier("coach-focus")
@@ -239,7 +239,7 @@ struct CoachingSection: View {
     }
     if !coaching.progress.isEmpty {
       let progress = coaching.progress
-      Label(progress, systemImage: "chart.line.uptrend.xyaxis").font(.subheadline).foregroundStyle(.secondary)
+      Label(progress, systemImage: "chart.line.uptrend.xyaxis").font(.ui(.subheadline)).foregroundStyle(Color.pewter)
     }
     if case .done = coach.phase { askBox }
   }
@@ -254,14 +254,14 @@ struct CoachingSection: View {
   private func card(_ number: Int, title: String, detail: String) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 12) {
       Text("\(number)")
-        .font(.caption.weight(.bold).monospacedDigit())
+        .font(.ui(.caption, .bold, tabular: true))
         .foregroundStyle(Color.crema)
         .frame(width: 22, height: 22)
         .background(Color.crema.opacity(0.12), in: .circle)
         .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 6 }
       VStack(alignment: .leading, spacing: 3) {
-        Text(title).font(.subheadline.weight(.semibold))
-        Text(detail).font(.subheadline).foregroundStyle(.secondary)
+        Text(title).font(.ui(.subheadline, .semibold))
+        Text(detail).font(.ui(.subheadline)).foregroundStyle(Color.pewter)
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -272,11 +272,11 @@ struct CoachingSection: View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
         TextField("Ask your coach about this pour", text: $question)
-          .font(.subheadline)
+          .font(.ui(.subheadline))
           .submitLabel(.send)
           .onSubmit(send)
         Button(action: send) {
-          Image(systemName: "arrow.up.circle.fill").font(.title2).symbolRenderingMode(.hierarchical)
+          Image(systemName: "arrow.up.circle.fill").font(.ui(.title2)).symbolRenderingMode(.hierarchical)
         }
         .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty || coach.isAnswering)
         .tint(.crema)
@@ -288,7 +288,7 @@ struct CoachingSection: View {
       .background(Color.milk, in: .capsule)
       .overlay(Capsule().strokeBorder(Color.crema.opacity(0.2)))
       if let answer = coach.answer {
-        Text(answer.isEmpty ? "…" : answer).font(.subheadline)
+        Text(answer.isEmpty ? "…" : answer).font(.ui(.subheadline))
       }
     }
   }

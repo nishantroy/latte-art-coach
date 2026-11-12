@@ -18,8 +18,8 @@ struct CupAdjustView: View {
     NavigationStack {
       VStack(spacing: 16) {
         Text("Drag the outline onto the rim of the coffee, and pinch to resize it.")
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
+          .font(.ui(.subheadline))
+          .foregroundStyle(Color.pewter)
           .multilineTextAlignment(.center)
         GeometryReader { proxy in
           let w = Double(analysis.imageWidth), h = Double(analysis.imageHeight)

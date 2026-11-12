@@ -73,22 +73,34 @@ struct StartView: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      HStack(alignment: .firstTextBaseline) {
-        Text("Lattelier").font(.system(.largeTitle, weight: .bold))
+      HStack(alignment: .center) {
+        Text("Lattelier")
+          .textCase(.uppercase)
+          .font(.archivo(13, weight: 800, width: 125))
+          .tracking(3.4)
         Spacer()
-        if let progress = progressLine {
-          Label(progress, systemImage: "chart.line.uptrend.xyaxis")
-            .font(.footnote.weight(.medium))
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
+        if let pill = progressPill {
+          (Text(pill.text) + Text(pill.trend).foregroundStyle(Color.liveText))
+            .font(.label)
+            .tracking(1.4)
+            .foregroundStyle(Color.pewter)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 8)
+            .background(Color.surface, in: .capsule)
             .accessibilityIdentifier("progress-line")
+            .accessibilityLabel(progressLine ?? "")
         }
       }
-      Spacer(minLength: 12)
-      CupHero(pattern: pattern)
-        .frame(maxWidth: 280)
-        .padding(.horizontal, 24)
+      Text("Pour a\n\(pattern.noun).")
+        .font(.archivo(40, weight: 700, width: 125, relativeTo: .largeTitle))
+        .lineSpacing(-6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 26)
+        .contentTransition(.opacity)
+        .animation(.settle, value: pattern)
+      Spacer(minLength: 8)
+      CupHero(pattern: pattern, pour: true, steam: true, scale: true)
+        .frame(maxWidth: 310)
         .contentShape(.circle)
         .gesture(DragGesture(minimumDistance: 20).onEnded { drag in
           let all = Pattern.allCases, i = all.firstIndex(of: pattern) ?? 0
@@ -97,25 +109,20 @@ struct StartView: View {
           if next != i { withAnimation(.glide) { pattern = all[next] } }
         })
         .accessibilityLabel("\(pattern.displayName), swipe to change")
-      Text("Pour, then snap it from straight above.")
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
-        .padding(.top, 24)
-      Spacer(minLength: 12)
+      Spacer(minLength: 8)
       SlidingPicker(options: Pattern.allCases, selection: $pattern) { option, _ in
-        HStack(spacing: 6) {
-          PatternGlyph(pattern: option).frame(width: 16, height: 16)
-          Text(option.displayName).font(.subheadline.weight(.semibold))
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(option.displayName)
+        Text(option.displayName)
+          .textCase(.uppercase)
+          .font(.label)
+          .tracking(1.4)
+          .accessibilityLabel(option.displayName)
       }
-      .padding(.bottom, 28)
+      .padding(.bottom, 26)
       captureControls
     }
-    .padding(.horizontal, 20)
-    .padding(.top, 8)
-    .padding(.bottom, 20)
+    .padding(.horizontal, 22)
+    .padding(.top, 10)
+    .padding(.bottom, 18)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(Color.milk)
     .overlay {
@@ -154,9 +161,9 @@ struct StartView: View {
       if LiveCamera.isAvailable {
         PhotosPicker(selection: $pickerItem, matching: .images) {
           Image(systemName: "photo.on.rectangle")
-            .font(.title3.weight(.medium))
-            .frame(width: 56, height: 56)
-            .glassEffect(.regular.interactive(), in: .circle)
+            .font(.system(size: 20, weight: .medium))
+            .frame(width: 52, height: 52)
+            .background(Color.surface, in: .circle)
         }
         .accessibilityLabel("Choose a photo")
         Spacer()
@@ -164,7 +171,7 @@ struct StartView: View {
           .buttonStyle(.press)
           .accessibilityLabel("Take a photo")
         Spacer()
-        Color.clear.frame(width: 56, height: 56)
+        Color.clear.frame(width: 52, height: 52)
       } else {
         Spacer()
         PhotosPicker(selection: $pickerItem, matching: .images) { Shutter(symbol: "photo.on.rectangle") }
@@ -193,6 +200,16 @@ struct StartView: View {
       model.reset()
     default: break
     }
+  }
+
+  /// "AVG 83 ▲4" for the chosen pattern.
+  private var progressPill: (text: String, trend: String)? {
+    guard let summary = ProgressSummary(records: pours.map(\.record), pattern: pattern) else { return nil }
+    let recent = Int(summary.recentAverageScore.rounded())
+    guard let earlier = summary.earlierAverageScore.map({ Int($0.rounded()) }), earlier != recent else {
+      return ("Avg \(recent)", "")
+    }
+    return ("Avg \(recent) ", recent > earlier ? "▲\(recent - earlier)" : "▼\(earlier - recent)")
   }
 
   /// How the chosen pattern is going, from history.
@@ -231,8 +248,8 @@ private struct AnalyzingView: View {
             .opacity(reduceMotion ? 0 : 1)
         }
         VStack(spacing: 6) {
-          Text("Reading your \(pattern.noun)…").font(.headline)
-          Text("Finding the cup, the foam and the shape").font(.footnote).foregroundStyle(.secondary)
+          Text("Reading your \(pattern.noun)…").font(.ui(.headline, .semibold))
+          Text("Finding the cup, the foam and the shape").font(.ui(.footnote)).foregroundStyle(Color.pewter)
         }
       }
     }

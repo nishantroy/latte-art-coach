@@ -43,8 +43,8 @@ struct RulerDial: View {
         Spacer()
         if value != nil {
           Button("Clear") { withAnimation(.settle) { value = nil } }
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.secondary)
+            .font(.ui(.caption, .semibold))
+            .foregroundStyle(Color.pewter)
         }
       }
       HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -52,7 +52,7 @@ struct RulerDial: View {
           .font(.readout(40))
           .contentTransition(.numericText(value: value ?? 0))
           .foregroundStyle(value == nil ? Color.secondary : Color.espresso)
-        Text(unit).font(.title3.weight(.medium)).foregroundStyle(.secondary)
+        Text(unit).font(.ui(.title3, .medium)).foregroundStyle(Color.pewter)
       }
       .frame(maxWidth: .infinity)
       .animation(.snappy(duration: 0.15), value: value)
@@ -80,8 +80,8 @@ struct RulerDial: View {
                 .frame(width: major ? 1.5 : 1, height: label ? 22 : major ? 14 : half ? 11 : 7)
                 .frame(height: 22, alignment: .bottom)
               Text(label ? value(at: i).formatted(.number.precision(.fractionLength(0))) : " ")
-                .font(.caption2.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .font(.ui(.caption2, tabular: true))
+                .foregroundStyle(Color.pewter)
                 .fixedSize()
                 .frame(width: 10)
             }
@@ -113,7 +113,8 @@ struct RulerDial: View {
   }
 }
 
-/// A selectable capsule, for flavors, milk and other picks from a list.
+/// A selectable capsule, for flavors, milk and other picks from a list:
+/// recessed when off, the press color when chosen.
 struct Chip: View {
   let text: String
   let selected: Bool
@@ -122,11 +123,11 @@ struct Chip: View {
   var body: some View {
     Button(action: action) {
       Text(text)
-        .font(.subheadline.weight(selected ? .semibold : .regular))
+        .font(.ui(.subheadline, selected ? .semibold : .regular))
         .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .foregroundStyle(selected ? Color.white : Color.espresso)
-        .background(selected ? Color.crema : Color.well, in: .capsule)
+        .padding(.vertical, 9)
+        .foregroundStyle(selected ? Color.onPress : Color.ink)
+        .background(selected ? Color.press : Color.well, in: .capsule)
     }
     .buttonStyle(.press)
     .accessibilityAddTraits(selected ? .isSelected : [])
