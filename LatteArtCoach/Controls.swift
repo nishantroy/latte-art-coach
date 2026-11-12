@@ -173,6 +173,7 @@ private struct Thumbwheel: View {
   @State private var lastIndex: Double?
   @State private var pending = false
   @State private var motion = WheelMotion()
+  @State private var detents = Detents()
   @MainActor private static var nudged = false
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -217,7 +218,6 @@ private struct Thumbwheel: View {
               grabbed = pos
               lastIndex = clamped(pos.rounded())
               pending = true
-              Detents.prepare()
             }
             move(to: rubberBand(grabbed! - drag.translation.width / spec.pointsPerStep))
           }
@@ -225,6 +225,9 @@ private struct Thumbwheel: View {
             grabbed = nil
             release(velocity: -drag.velocity.width / spec.pointsPerStep)
           })
+      .sensoryFeedback(.selection, trigger: detents.ticks)
+      .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.8), trigger: detents.notches)
+      .sensoryFeedback(.impact(weight: .heavy, intensity: 1), trigger: detents.stops)
       .onAppear(perform: nudge)
       .onDisappear {
         motion.stop()
@@ -253,7 +256,7 @@ private struct Thumbwheel: View {
     guard index != lastIndex else { return }
     lastIndex = index
     live = spec.clamp(index * spec.step)
-    Detents.click(major: Int(index) % spec.majorEvery == 0, end: index == lo || index == hi)
+    detents.click(major: Int(index) % spec.majorEvery == 0, end: index == lo || index == hi)
   }
 
   /// Lets go: a flick coasts, slowing as it goes, and lands exactly on a
@@ -355,26 +358,19 @@ private struct Thumbwheel: View {
 
 /// The wheel's clicks: a light tick per step (thinned out when it's
 /// spinning fast), a firm notch on labelled marks, a thud at the ends.
-@MainActor private enum Detents {
-  static let tick = UISelectionFeedbackGenerator()
-  static let notch = UIImpactFeedbackGenerator(style: .rigid)
-  static let stop = UIImpactFeedbackGenerator(style: .heavy)
-  static var last: CFTimeInterval = 0
+/// Each kind is a counter that a `sensoryFeedback` plays on change.
+private struct Detents: Equatable {
+  var ticks = 0, notches = 0, stops = 0
+  var last: CFTimeInterval = 0
 
-  static func prepare() {
-    tick.prepare()
-    notch.prepare()
-    stop.prepare()
-  }
-
-  static func click(major: Bool, end: Bool) {
+  mutating func click(major: Bool, end: Bool) {
     let now = CACurrentMediaTime()
     if end {
-      stop.impactOccurred(intensity: 0.9)
+      stops += 1
     } else if major {
-      notch.impactOccurred(intensity: 0.75)
+      notches += 1
     } else if now - last > 0.03 {
-      tick.selectionChanged()
+      ticks += 1
     } else {
       return
     }
