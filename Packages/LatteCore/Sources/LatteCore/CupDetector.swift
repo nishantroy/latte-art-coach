@@ -32,9 +32,29 @@ public enum CupDetector {
 
     // Other brown things (wood, leather, a second drink) can be large too, so
     // score every sizeable region on how much it looks like a coffee surface.
+    let regions = components(crema, width: w, height: h, minSize: count / 50)
+    var best = bestSurface(regions, width: w, height: h) { fillHoles($0, width: w, height: h) }
+    // Milk that reaches the rim (a big pour, a cup shot close up) opens the
+    // crema to the outside, so its hole never fills and the region looks
+    // bitten. Retry with the region's convex hull, which closes those bites.
+    if best == nil {
+      best = bestSurface(regions, width: w, height: h) { convexFill($0, width: w, height: h) }
+    }
+    guard var best else { throw Failure.noCoffeeFound }
+    // A tan stoneware rim or handle can pass as crema and join the coffee,
+    // dragging the moment fit toward the handle. Most of the region's outline
+    // is still the round rim, so fit the outline and ignore what strays.
+    if let outline = fitOutline(best.result.surface, width: w, height: h) { best.result.ellipse = outline }
+    return best.result
+  }
+
+  /// The best-scoring coffee-surface candidate among `regions`, each filled
+  /// with `fill` first.
+  private static func bestSurface(_ regions: [Component], width w: Int, height h: Int,
+                                  fill: ([UInt8]) -> [UInt8]) -> (score: Double, result: Result)? {
     var best: (score: Double, result: Result)?
-    for component in components(crema, width: w, height: h, minSize: count / 50) {
-      let filled = fillHoles(component.mask, width: w, height: h)
+    for component in regions {
+      let filled = fill(component.mask)
       let fit = fitEllipse(filled, width: w, height: h)
       let ellipseArea = Double.pi * fit.ellipse.semiMajor * fit.ellipse.semiMinor
       // A filled ellipse covers its moment-fitted ellipse almost exactly.
@@ -52,12 +72,55 @@ public enum CupDetector {
         best = (score, Result(ellipse: fit.ellipse, surface: filled, cremaFraction: Double(component.size) / fit.count))
       }
     }
-    guard var best else { throw Failure.noCoffeeFound }
-    // A tan stoneware rim or handle can pass as crema and join the coffee,
-    // dragging the moment fit toward the handle. Most of the region's outline
-    // is still the round rim, so fit the outline and ignore what strays.
-    if let outline = fitOutline(best.result.surface, width: w, height: h) { best.result.ellipse = outline }
-    return best.result
+    return best
+  }
+
+  /// The mask's convex hull, filled.
+  static func convexFill(_ mask: [UInt8], width w: Int, height h: Int) -> [UInt8] {
+    // Hull of each row's first and last pixel is enough, and far fewer points.
+    var points: [(x: Int, y: Int)] = []
+    for y in 0..<h {
+      guard let first = (0..<w).first(where: { mask[y * w + $0] == 1 }),
+            let last = (0..<w).last(where: { mask[y * w + $0] == 1 }) else { continue }
+      points.append((first, y))
+      if last != first { points.append((last, y)) }
+    }
+    points.sort { ($0.x, $0.y) < ($1.x, $1.y) }
+    guard points.count >= 3 else { return mask }
+    func cross(_ o: (x: Int, y: Int), _ a: (x: Int, y: Int), _ b: (x: Int, y: Int)) -> Int {
+      (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
+    }
+    var hull: [(x: Int, y: Int)] = []
+    for p in points {
+      while hull.count >= 2, cross(hull[hull.count - 2], hull[hull.count - 1], p) <= 0 { hull.removeLast() }
+      hull.append(p)
+    }
+    let lower = hull.count + 1
+    for p in points.reversed().dropFirst() {
+      while hull.count >= lower, cross(hull[hull.count - 2], hull[hull.count - 1], p) <= 0 { hull.removeLast() }
+      hull.append(p)
+    }
+    hull.removeLast()
+    // Scanline fill: on each row, between the hull's leftmost and rightmost crossings.
+    var out = [UInt8](repeating: 0, count: w * h)
+    for y in 0..<h {
+      var lo = Double.infinity, hi = -Double.infinity
+      let fy = Double(y)
+      for i in hull.indices {
+        let a = hull[i], b = hull[(i + 1) % hull.count]
+        let ay = Double(a.y), by = Double(b.y)
+        guard (ay <= fy && fy <= by) || (by <= fy && fy <= ay) else { continue }
+        if ay == by {
+          lo = min(lo, Double(min(a.x, b.x))); hi = max(hi, Double(max(a.x, b.x)))
+        } else {
+          let x = Double(a.x) + (fy - ay) / (by - ay) * Double(b.x - a.x)
+          lo = min(lo, x); hi = max(hi, x)
+        }
+      }
+      guard lo <= hi else { continue }
+      for x in Int(lo.rounded(.up))...Int(hi.rounded(.down)) where x >= 0 && x < w { out[y * w + x] = 1 }
+    }
+    return out
   }
 
   static func fitEllipse(_ mask: [UInt8], width w: Int, height h: Int) -> (ellipse: Ellipse, count: Double) {

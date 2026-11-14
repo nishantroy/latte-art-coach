@@ -37,6 +37,25 @@ import Testing
     #expect(abs(e.semiMajor - 150) < 6 && abs(e.semiMinor - 144) < 6, "axes \(e.semiMajor)/\(e.semiMinor)")
   }
 
+  /// A dark matte cup shot close, its rim filling the frame, with milk
+  /// reaching the rim in two places. The milk is then open to the outside,
+  /// so it can't be filled as a hole; the cup was reported as not found.
+  @Test func findsACupWhoseMilkTouchesTheRim() throws {
+    let url = try #require(Bundle.module.url(forResource: "dark-cup-handle", withExtension: "jpg", subdirectory: "Fixtures/cups"))
+    let image = try RGBAImage.load(contentsOf: url)
+    let result = try CupDetector.detect(LabImage(image))
+    DebugRender.write(image, ellipse: result.ellipse, tint: result.surface, name: "cup-dark-handle")
+    let e = result.ellipse
+    #expect(abs(e.centerX - 236) < 8 && abs(e.centerY - 209) < 8, "center (\(e.centerX), \(e.centerY))")
+    #expect(abs(e.semiMajor - 204) < 8 && abs(e.semiMinor - 197) < 8, "axes \(e.semiMajor)/\(e.semiMinor)")
+  }
+
+  @Test func scoresTheDarkCupEndToEnd() throws {
+    let url = try #require(Bundle.module.url(forResource: "dark-cup-handle", withExtension: "jpg", subdirectory: "Fixtures/cups"))
+    let result = try PourAnalysis.analyze(imageData: Data(contentsOf: url), pattern: .tulip)
+    #expect(result.score.overall < 40, "a lopsided pour shouldn't score well; got \(result.score.overall)")
+  }
+
   @Test func outlineFitIgnoresAnAttachedBlob() throws {
     // A disc of radius 40 with a 30×30 square stuck to its right side.
     let w = 160, h = 120
